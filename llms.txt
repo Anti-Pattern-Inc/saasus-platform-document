@@ -47,6 +47,18 @@
 - [Getting Started with SaaSus Platform](part-3/getting-started): Getting Started
 - [Overview of Login Screen and Main Screen of SaaSus Platform](part-3/login-and-main-screen-overview): 1. Login Screen
 - [SaaSus Platform Architecture](part-3/saasus-platform-architecture): 1. Role and Components of the Control Plane
+- [Features](part-3/saasus-platform-features): SaaSus Platform provides features for SaaS development and operations, including authentication, tenant management, and pricing plan management.
+- [Authentication and sign-in](part-3/saasus-platform-features/authentication): Authenticate users at sign-in and obtain tokens for use in your SaaS application.
+- [SaaS settings](part-3/saasus-platform-features/authentication-settings): Manage SaaS domains and API credentials, login page appearance and authentication settings, and notification emails.
+- [Role, attribute, and environment definitions](part-3/saasus-platform-features/authorization): These features define roles and environments for SaaS authorization and additional fields for users and tenants.
+- [SaaSus Platform administration](part-3/saasus-platform-features/development-administration): Manage users of SaaSus Platform, your own account, and your SaaSus Platform subscription.
+- [External service integrations](part-3/saasus-platform-features/external-integrations): Integrate with Stripe for billing, deliver events to Amazon EventBridge, and integrate with AWS Marketplace.
+- [Logs, analytics, and feedback](part-3/saasus-platform-features/logs-analytics-feedback): View SaaSus API execution logs, user activity history, user counts, and per-page usage statistics.
+- [Pricing plans, usage, and billing](part-3/saasus-platform-features/pricing-billing): Create SaaS pricing plans and manage subscriptions and usage for each tenant.
+- [SaaS infrastructure management](part-3/saasus-platform-features/saas-infrastructure): Build a silo-model SaaS with dedicated servers and databases for each tenant.
+- [Smart API Gateway and Smart MCP Server](part-3/saasus-platform-features/smart-api-gateway): Publish application operations as APIs and control access by tenant and user.
+- [Tenant management](part-3/saasus-platform-features/tenant-management): Manage tenant information and invitations to tenants.
+- [User management](part-3/saasus-platform-features/user-management): Manage users registered with your SaaS and add them to or remove them from tenants.
 - [AWS Marketplace Paid Plan Subscription Procedure](part-4/account-settings/aws-marketplace-subscription-procedure): 1. Contact Support
 - [Billing and Payment Methods](part-4/account-settings/billing-information): This page explains billing and payment methods for SaaSus Platform paid plans.
 - [Procedure for Applying for a Paid Plan](part-4/account-settings/procedure-for-applying-for-a-paid-plan): The SaaSus Platform currently offers the following plans.
