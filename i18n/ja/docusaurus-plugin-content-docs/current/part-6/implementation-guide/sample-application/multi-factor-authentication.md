@@ -4,7 +4,7 @@ slug: "multi-factor-authentication"
 excerpt: "SaaSアプリケーションでの多要素認証（MFA）機能の実装サンプル"
 hidden: false
 createdAt: "Fri Feb 28 2025 09:00:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Fri Nov 27 2026 05:35:28 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Nov 30 2026 09:35:15 GMT+0000 (Coordinated Universal Time)"
 ---
 
 import Tabs from "@theme/Tabs";
@@ -41,7 +41,7 @@ MFA機能では以下の操作を提供します。
 :::
 
 
-MFAの仕様と制約は、[多要素認証（MFA）](/docs/part-4/user-authz-settings/multi-factor-authentication)を参照してください。
+MFAの仕様と制約は、[多要素認証（MFA）](/docs/part-3/saasus-platform-features/authentication#多要素認証mfa)を参照してください。
 
 ## フロントエンド実装
 

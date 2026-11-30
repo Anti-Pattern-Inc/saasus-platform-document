@@ -4,7 +4,7 @@ slug: "multi-factor-authentication"
 excerpt: "Implementation samples for Multi-Factor Authentication (MFA) in SaaS applications"
 hidden: false
 createdAt: "Fri Feb 28 2025 09:00:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Fri Nov 27 2026 05:35:28 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Nov 30 2026 09:35:15 GMT+0000 (Coordinated Universal Time)"
 ---
 
 import Tabs from "@theme/Tabs";
@@ -41,7 +41,7 @@ See [Domain, Email Sending Domain Authentication, and Redirect Settings](/docs/p
 :::
 
 
-For MFA behavior and limitations, see [Multi-Factor Authentication (MFA)](/docs/part-4/user-authz-settings/multi-factor-authentication).
+For MFA behavior and limitations, see [Multi-Factor Authentication (MFA)](/docs/part-3/saasus-platform-features/authentication#multi-factor-authentication-mfa).
 
 ## Frontend Implementation
 
