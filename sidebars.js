@@ -477,6 +477,7 @@ const sidebars = {
           href: `/docs/changelog/${latest}`,
         },
         "part-8/risk-assessment",
+        "part-8/vulnerability-response-policy",
       ],
     },
   ],
@@ -563,6 +564,16 @@ const sidebars = {
       type: "category",
       label: "Changelog",
       items: [
+        {
+          label: "2026/11/11",
+          type: "doc",
+          id: "changelog/20261111",
+        },
+        {
+          label: "2026/11/04",
+          type: "doc",
+          id: "changelog/20261104",
+        },
         {
           label: "2026/08/31",
           type: "doc",
