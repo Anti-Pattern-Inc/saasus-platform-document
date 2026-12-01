@@ -3,7 +3,7 @@
 - Locale: `ja`
 - Docs source: `i18n/ja/docusaurus-plugin-content-docs/current`
 - API source: `api`
-- Generated: `2026-12-01 10:18:47 +0900`
+- Generated: `2026-12-01 10:28:04 +0900`
 
 ---
 ## changelog/20221224.md
@@ -7277,19 +7277,16 @@ PKCEで使うパラメータは次のように生成します。
 - コードチャレンジ（`code_challenge`）：コードベリファイアのSHA-256ハッシュをBase64URLエンコードした文字列。
 - 変換方式（`code_challenge_method`）：S256。
 Base64URLエンコードでは `+`、`/`、`=` を使いません。`+` を `-` に、`/` を `_` に置き換え、末尾の `=` を取り除きます。
-:::info
-本ページで参照しているサンプルコードは、PKCE 対応版の作業ブランチ（`feature/...`）のものです。現時点では `main` ブランチには含まれていません。
-:::
 ## フロントエンド実装
 ### ログイン開始の受け口（/login）
-- [Login.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/feature/pkce-dual-support/src/pages/Login.tsx)
+- [Login.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pages/Login.tsx)
 PKCEログインの受け口です。`/login` にアクセスすると `redirectToLogin` が呼ばれ、code_verifier の生成・保存と code_challenge の付与を行ってから SaaSus Platform のログイン画面へ遷移します。
 本実装サンプルで動作確認を行う場合は、ブラウザで `http://localhost:3000/login` にアクセスすると、PKCE でのログインを開始できます。
 ### PKCEパラメータの生成とログイン開始
-- [pkce.ts](https://github.com/saasus-platform/implementation-sample-front-react/blob/feature/pkce-dual-support/src/pkce.ts)
+- [pkce.ts](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pkce.ts)
 PKCEのパラメータ生成とログイン画面へのリダイレクトをまとめたファイルです。`redirectToLogin` が、コードベリファイアを生成してセッションストレージに保存し、そのハッシュであるコードチャレンジと変換方式（S256）をログインURLに付与して、ログイン画面へリダイレクトします。前述のとおり、ログインを開始する各導線（未ログイン時やログアウト時など）は、ログインURLへの直接遷移ではなく、この `redirectToLogin` を経由させます。
 ### 認証後遷移先画面（Callback）
-- [Callback.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/feature/pkce-dual-support/src/pages/Callback.tsx)
+- [Callback.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pages/Callback.tsx)
 認証後遷移先では、保存しておいたコードベリファイアを取り出し（`consumePkceCodeVerifier`）、一時コードとともにバックエンド（`POST /credentials`）へ送信してトークンを取得します。一時コードまたはコードベリファイアが無い場合は、ログインからやり直します。変更するのはトークン取得の部分だけで、トークン取得後の画面遷移など従来の処理はそのまま利用できます。
 ## バックエンド実装
 フロントエンドから受け取った一時コードとコードベリファイアを、トークンと交換します。サンプルでは、フロントエンドからのリクエストを受けるエンドポイント（`POST /credentials`）のハンドラでこの処理を実装しています。
@@ -7357,7 +7354,7 @@ func exchangeCredentials(c echo.Context) error {
 #### 実装例リンク
 以下のリンク先に、本エンドポイントの実装が含まれています。
 関数名で検索して該当箇所をご確認ください。
-- **Go (Echo)**: [`exchangeCredentials`](https://github.com/saasus-platform/implementation-sample-api-go/blob/feature/pkce-hosted-login/main.go)
+- **Go (Echo)**: [`exchangeCredentials`](https://github.com/saasus-platform/implementation-sample-api-go/blob/main/main.go)
 - **その他の言語**: 準備中
 ````
 
