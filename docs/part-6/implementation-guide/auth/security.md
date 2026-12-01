@@ -4,76 +4,46 @@ slug: "security"
 excerpt: "Secure token management and CSRF protection for tokens obtained via the Auth API"
 hidden: false
 createdAt: "Tue Mar 03 2026 00:00:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Mon Apr 13 2026 00:00:00 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Tue Dec 01 2026 08:51:50 GMT+0000 (Coordinated Universal Time)"
 ---
 
-This document explains how to implement security for tokens obtained via the Auth API.
+This page describes how the sample application handles tokens, device information, and requests.  
+See [Basic implementation using the Auth API](/docs/part-6/implementation-guide/auth/basic-sign-in) for the sign-in flow.
 
-:::info
-For an overview of the Auth API, see [Auth API Implementation Guide](/docs/part-6/implementation-guide/auth/overview). For login implementation, see [Basic Implementation Using the Auth API](/docs/part-6/implementation-guide/auth/basic-sign-in).
-:::
+## Token storage and refresh
 
-## Token Management with HttpOnly Cookies
+The sample stores ID, access, and refresh tokens in HttpOnly cookies.  
+The HttpOnly attribute prevents JavaScript from reading cookie values.
 
-Store the obtained tokens in **HttpOnly Cookies**. Compared to storing tokens in local storage, this reduces the risk of token theft from XSS (cross-site scripting) attacks.
+Cookies use `SameSite=Strict` and `Path=/`.  
+The sample sets `Secure` unless `APP_ENV=local`, so use HTTPS outside local development.
 
-```go
-// Function to set tokens in HttpOnly Cookies
-func setTokenCookies(c echo.Context, tokens Tokens) {
-    // Access token
-    c.SetCookie(&http.Cookie{
-        Name:     "access_token",
-        Value:    tokens.AccessToken,
-        Path:     "/",
-        HttpOnly: true,
-        Secure:   true, // Always true in HTTPS environments
-        SameSite: http.SameSiteStrictMode,
-        MaxAge:   3600, // 1 hour
-    })
+The ID and access token cookies have a one-hour lifetime.  
+The refresh token cookie lifetime comes from the SaaSus Platform setting and is capped at 400 days.  
+Browsers may delete cookies earlier, and the cookie lifetime is separate from the token lifetime.  
+Refreshing does not extend the refresh token cookie's expiration.
 
-    // Refresh token
-    c.SetCookie(&http.Cookie{
-        Name:     "refresh_token",
-        Value:    tokens.RefreshToken,
-        Path:     "/",
-        HttpOnly: true,
-        Secure:   true,
-        SameSite: http.SameSiteStrictMode,
-        MaxAge:   86400 * 30, // 30 days
-    })
+Protected endpoints check the ID token using `GetUserInfo`.  
+On a 401 response, the frontend attempts a refresh once.  
+On sign-out, `RevokeToken` invalidates the refresh token; the sample then deletes the cookies after a successful response.
 
-    // ID token
-    c.SetCookie(&http.Cookie{
-        Name:     "id_token",
-        Value:    tokens.IDToken,
-        Path:     "/",
-        HttpOnly: true,
-        Secure:   true,
-        SameSite: http.SameSiteStrictMode,
-        MaxAge:   3600, // 1 hour
-    })
-}
-```
+When device remembering is used, token refresh may require the device key, so the sample saves it with the refresh token if the access token contains one.  
+The sample joins the two values in the same format used by the SaaSus Platform provided login screen.
 
-### Cookie attribute settings
+## CSRF protection
 
-| Attribute | Value | Description |
-|---|---|---|
-| `HttpOnly` | `true` | Prevents JavaScript access; protects tokens from XSS |
-| `Secure` | `true` | Sends Cookies only over HTTPS (required in production) |
-| `SameSite` | `Strict` | Prevents Cookie sending on cross-site requests |
-| `Path` | `/` | Allows Cookie use across the entire application |
+Browsers send cookies automatically, so applications using cookies need CSRF protection.  
+In addition to `SameSite=Strict`, the sample uses common middleware to check the `Origin` and JSON `Content-Type` of POST requests.  
+It does not use a CSRF token.
 
-:::info Note for development environments
-In local development (`http://localhost`), you may need to set `Secure` to `false`. We recommend making this switchable via environment variables.
-:::
+Local development allows `http://localhost:3000`.  
+Outside local development, set `APP_ORIGIN` to the frontend origin.  
+The backend will not start if it is unset.
 
-## CSRF Protection
+Consider additional protections such as CSRF tokens according to your application's architecture.
 
-When using HttpOnly Cookies, CSRF (cross-site request forgery) protection is required. The sample application combines the following measures:
-
-1. **SameSite Cookie attribute**: `SameSite=Strict` to prevent Cookies from being sent across sites
-2. **CSRF token**: A server-issued CSRF token sent to the frontend and verified via a request header
+For example, the following configures CSRF middleware in Go's Echo framework.
+This example is not included in the sample application.
 
 ```go
 // Example CSRF middleware configuration
@@ -82,3 +52,14 @@ e.Use(middleware.CSRFWithConfig(middleware.CSRFConfig{
     CookiePath:  "/",
 }))
 ```
+
+The application must also provide the token to the frontend and include it in the header of state-changing requests.  
+Choose cookie attributes and token handling based on the application's architecture.
+
+## Device information
+
+The sample stores the device key, device group key, and device password in browser `localStorage`.  
+The device password is generated separately from the user's password and used to generate a signature in the browser; the password itself is not sent.
+
+JavaScript on the same origin can read the `localStorage` used to store device information, so an XSS vulnerability could expose the device password.  
+Choose where to store the information and how long to retain it based on the application's architecture.
