@@ -3,7 +3,7 @@
 - Locale: `en`
 - Docs source: `docs`
 - API source: `api`
-- Generated: `2026-11-30 11:19:47 +0900`
+- Generated: `2026-11-30 18:46:51 +0900`
 
 ---
 ## changelog/20221224.md
@@ -451,6 +451,20 @@ We have released the following improvements.
   This prevents email addresses from being recorded in access logs and browser history during these screen transitions.
 - Library vulnerability fixes
   We updated internal libraries to address vulnerabilities.
+````
+
+---
+## changelog/20261130.md
+````markdown
+We have released the following features.
+- **Passing a parameter to the callback after sign-in**
+  You can now pass `client_context` specified in the login page URL to the callback URL after authentication.
+  Your SaaS application can use it to retain information such as the page a user visited before signing in.
+- **Authentication security improvements with PKCE**
+  The authentication flow using the hosted login pages now supports PKCE.
+  When exchanging a temporary code for tokens, a code verifier is validated to strengthen authentication security.
+- **SDK updates**
+  SaaSus Platform SDKs have been updated to support these features.
 ````
 
 ---
