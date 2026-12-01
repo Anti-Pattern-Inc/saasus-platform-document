@@ -4,7 +4,7 @@ slug: "authentication-pkce"
 excerpt: "How to add PKCE-based login CSRF protection to the sample application when using the hosted login screen"
 hidden: false
 createdAt: "Tue Oct 06 2026 00:00:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Thu Oct 08 2026 01:47:00 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Tue Dec 01 2026 01:28:03 GMT+0000 (Coordinated Universal Time)"
 ---
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
@@ -82,15 +82,11 @@ Generate the PKCE parameters as follows.
 
 Base64URL encoding does not use `+`, `/`, or `=`. Replace `+` with `-`, `/` with `_`, and remove trailing `=`.
 
-:::info
-The sample code referenced on this page is from the PKCE-enabled working branches (`feature/...`), and is not yet included in the `main` branch.
-:::
-
 ## Frontend Implementation
 
 ### Login Entry Point (/login)
 
-- [Login.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/feature/pkce-dual-support/src/pages/Login.tsx)
+- [Login.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pages/Login.tsx)
 
 This is the entry point for PKCE login. Accessing `/login` calls `redirectToLogin`, which generates and stores the code verifier, appends the code challenge, and then redirects to the SaaSus Platform login screen.
 
@@ -98,13 +94,13 @@ To try it with this sample application, open `http://localhost:3000/login` in yo
 
 ### Generating PKCE Parameters and Starting Login
 
-- [pkce.ts](https://github.com/saasus-platform/implementation-sample-front-react/blob/feature/pkce-dual-support/src/pkce.ts)
+- [pkce.ts](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pkce.ts)
 
 This file groups the PKCE parameter generation and the redirect to the login screen. `redirectToLogin` generates a code verifier, stores it in session storage, appends the derived code challenge and the transformation method (S256) to the login URL, and redirects to the login screen. As described above, every path that starts a login (such as when the user is not logged in or has logged out) goes through `redirectToLogin` instead of navigating directly to the login URL.
 
 ### Post-authentication Redirect Screen (Callback)
 
-- [Callback.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/feature/pkce-dual-support/src/pages/Callback.tsx)
+- [Callback.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pages/Callback.tsx)
 
 At the post-authentication redirect, it takes out the stored code verifier (`consumePkceCodeVerifier`) and sends it together with the temporary code to the backend (`POST /credentials`) to obtain tokens. If the temporary code or the code verifier is missing, it starts the login again. Only the token retrieval part changes; the subsequent processing, such as the screen navigation after obtaining tokens, can be used as is.
 
@@ -187,5 +183,5 @@ func exchangeCredentials(c echo.Context) error {
 The implementation of this endpoint is included in the following link.  
 Search for the function name to find the relevant part.
 
-- **Go (Echo)**: [`exchangeCredentials`](https://github.com/saasus-platform/implementation-sample-api-go/blob/feature/pkce-hosted-login/main.go)
+- **Go (Echo)**: [`exchangeCredentials`](https://github.com/saasus-platform/implementation-sample-api-go/blob/main/main.go)
 - **Other languages**: in preparation

@@ -4,7 +4,7 @@ slug: "authentication-pkce"
 excerpt: "ホスト型ログイン画面を使う場合に、サンプルアプリへPKCEによるログインCSRF対策を追加する手順"
 hidden: false
 createdAt: "Tue Oct 06 2026 00:00:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Thu Oct 08 2026 01:47:00 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Tue Dec 01 2026 01:28:03 GMT+0000 (Coordinated Universal Time)"
 ---
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
@@ -82,15 +82,11 @@ PKCEで使うパラメータは次のように生成します。
 
 Base64URLエンコードでは `+`、`/`、`=` を使いません。`+` を `-` に、`/` を `_` に置き換え、末尾の `=` を取り除きます。
 
-:::info
-本ページで参照しているサンプルコードは、PKCE 対応版の作業ブランチ（`feature/...`）のものです。現時点では `main` ブランチには含まれていません。
-:::
-
 ## フロントエンド実装
 
 ### ログイン開始の受け口（/login）
 
-- [Login.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/feature/pkce-dual-support/src/pages/Login.tsx)
+- [Login.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pages/Login.tsx)
 
 PKCEログインの受け口です。`/login` にアクセスすると `redirectToLogin` が呼ばれ、code_verifier の生成・保存と code_challenge の付与を行ってから SaaSus Platform のログイン画面へ遷移します。
 
@@ -98,13 +94,13 @@ PKCEログインの受け口です。`/login` にアクセスすると `redirect
 
 ### PKCEパラメータの生成とログイン開始
 
-- [pkce.ts](https://github.com/saasus-platform/implementation-sample-front-react/blob/feature/pkce-dual-support/src/pkce.ts)
+- [pkce.ts](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pkce.ts)
 
 PKCEのパラメータ生成とログイン画面へのリダイレクトをまとめたファイルです。`redirectToLogin` が、コードベリファイアを生成してセッションストレージに保存し、そのハッシュであるコードチャレンジと変換方式（S256）をログインURLに付与して、ログイン画面へリダイレクトします。前述のとおり、ログインを開始する各導線（未ログイン時やログアウト時など）は、ログインURLへの直接遷移ではなく、この `redirectToLogin` を経由させます。
 
 ### 認証後遷移先画面（Callback）
 
-- [Callback.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/feature/pkce-dual-support/src/pages/Callback.tsx)
+- [Callback.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pages/Callback.tsx)
 
 認証後遷移先では、保存しておいたコードベリファイアを取り出し（`consumePkceCodeVerifier`）、一時コードとともにバックエンド（`POST /credentials`）へ送信してトークンを取得します。一時コードまたはコードベリファイアが無い場合は、ログインからやり直します。変更するのはトークン取得の部分だけで、トークン取得後の画面遷移など従来の処理はそのまま利用できます。
 
@@ -187,5 +183,5 @@ func exchangeCredentials(c echo.Context) error {
 以下のリンク先に、本エンドポイントの実装が含まれています。  
 関数名で検索して該当箇所をご確認ください。
 
-- **Go (Echo)**: [`exchangeCredentials`](https://github.com/saasus-platform/implementation-sample-api-go/blob/feature/pkce-hosted-login/main.go)
+- **Go (Echo)**: [`exchangeCredentials`](https://github.com/saasus-platform/implementation-sample-api-go/blob/main/main.go)
 - **その他の言語**: 準備中
