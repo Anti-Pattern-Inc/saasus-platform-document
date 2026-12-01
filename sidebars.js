@@ -566,6 +566,11 @@ const sidebars = {
       label: "Changelog",
       items: [
         {
+          label: "2026/11/30",
+          type: "doc",
+          id: "changelog/20261130",
+        },
+        {
           label: "2026/11/11",
           type: "doc",
           id: "changelog/20261111",
