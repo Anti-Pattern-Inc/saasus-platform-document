@@ -63,7 +63,9 @@ i18n/ja/docusaurus-plugin-content-docs/current/part-4/user-authz-settings/google
 ```
 ### AI 参照用ドキュメント生成（Gemini Gems 用）
 
-AI エージェントが参照するためのナレッジファイル `knowledge.txt` を生成し、Docusaurus 静的ディレクトリに配置します。
+AI エージェントが参照するナレッジファイルは、サイトの起動・ビルド・デプロイ時に生成します。
+生成ファイルはGit管理しません。
+手動で生成する場合は、次のコマンドを実行します。
 
 ```
 make merge_gem
@@ -74,7 +76,8 @@ make merge_gem
 - `static/ai-reference/knowledge.txt` --- AI 参照用ドキュメント（英語版）
 - `static/ai-reference/knowledge.ja.txt` --- AI 参照用ドキュメント（日本語版）
 
-`current` から生成
+英語・日本語の `current` と `api/` から生成します。
+日本語の生成元が `main` に反映されると、GitHub Actionsが生成したファイルをGoogle Driveに更新します。
 
 ### Build
 
