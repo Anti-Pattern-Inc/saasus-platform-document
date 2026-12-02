@@ -64,7 +64,7 @@ i18n/ja/docusaurus-plugin-content-docs/current/part-4/user-authz-settings/google
 ### AI 参照用ドキュメント生成（Gemini Gems 用）
 
 AI エージェントが参照するナレッジファイルは、サイトの起動・ビルド・デプロイ時に生成します。
-生成ファイルはGit管理しません。
+生成ファイルはGit管理しません。生成元のドキュメント、API定義と生成スクリプトはGit管理します。
 手動で生成する場合は、次のコマンドを実行します。
 
 ```
@@ -77,7 +77,26 @@ make merge_gem
 - `static/ai-reference/knowledge.ja.txt` --- AI 参照用ドキュメント（日本語版）
 
 英語・日本語の `current` と `api/` から生成します。
-日本語の生成元が `main` に反映されると、GitHub Actionsが生成したファイルをGoogle Driveに更新します。
+
+#### mainへのマージ時
+
+日本語の `current`、`api/` 配下のYAML、生成スクリプトなどに変更があると、[Google Drive更新ワークフロー](.github/workflows/update-gem-knowledge.yml)が起動します。
+ワークフローは `main` の内容から日本語版を生成し、Google Drive上の既存ファイルを更新します。
+認証にはGitHub Secretsの `KNOWLEDGE_GCP_CREDENTIALS`、更新先には `KNOWLEDGE_DRIVE_FILE_ID` を使用します。
+マージ後はワークフローの実行結果を確認してください。
+サイトの公開はマージだけでは行われません。
+
+#### サイトのデプロイ時
+
+`npm run deploy` の実行前に `predeploy` が `make merge_gem` を実行し、日英のファイルを生成します。
+その後、Docusaurusが生成ファイルを含むサイトをビルドして公開します。
+生成に失敗した場合、デプロイは実行されません。
+Google Driveの更新はデプロイとは別に実行されます。
+
+公開後は、次のURLから生成ファイルを確認できます。
+
+- `/ai-reference/knowledge.txt`
+- `/ai-reference/knowledge.ja.txt`
 
 ### Build
 
