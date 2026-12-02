@@ -10,11 +10,15 @@ name: Update Gem Knowledge (Google Drive)
 # 前提: 上記サービスアカウントに対象ファイルの編集権限が付与されていること。
 
 on:
-  # main への push で knowledge.ja.txt が更新されたら自動反映
+  # 生成元の変更を main に取り込んだら自動反映
   push:
     branches: [main]
     paths:
-      - static/ai-reference/knowledge.ja.txt
+      - 'i18n/ja/docusaurus-plugin-content-docs/current/**'
+      - 'api/*.yml'
+      - 'scripts/merge_version_markdown.sh'
+      - 'static/ai-reference/knowledge.ja.txt'
+      - '.github/workflows/update-gem-knowledge.yml'
   # 手動実行も可能
   workflow_dispatch:
 
@@ -32,6 +36,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Generate knowledge.ja.txt
+        run: ./scripts/merge_version_markdown.sh ja
 
       - name: Authenticate to Google Cloud
         id: auth

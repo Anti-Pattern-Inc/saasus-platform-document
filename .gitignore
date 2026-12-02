@@ -23,6 +23,8 @@ yarn-error.log*
 
 # AI reference generated docs
 /merged-*.md
+/static/ai-reference/knowledge.txt
+/static/ai-reference/knowledge.ja.txt
 
 # Local handoff/verification artifacts (not for repo)
 /issue-277-handoff-prompt.md

@@ -31,5 +31,12 @@ jobs:
       - name: Run build
         run: npm run build
 
+      - name: Verify AI reference files in build output
+        run: |
+          test -s build/ai-reference/knowledge.txt
+          test -s build/ai-reference/knowledge.ja.txt
+          test -s build/ja/ai-reference/knowledge.txt
+          test -s build/ja/ai-reference/knowledge.ja.txt
+
       - name: Run typecheck
         run: npm run typecheck
