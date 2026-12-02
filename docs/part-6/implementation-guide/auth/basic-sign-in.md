@@ -4,265 +4,88 @@ slug: "basic-sign-in"
 excerpt: "Frontend and backend implementation of sign-in and sign-out using the SaaSus Platform Auth API"
 hidden: false
 createdAt: "Tue Mar 03 2026 00:00:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Mon Apr 13 2026 00:00:00 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Tue Dec 01 2026 07:47:43 GMT+0000 (Coordinated Universal Time)"
 ---
 
-This document explains how to implement sign-in and sign-out from a custom login UI, based on the Auth API sample application.
+This page describes sign-in, additional challenges, token refresh, and sign-out in the [sample application](https://github.com/saasus-platform/implementation-sample-auth-api).  
+For an overview, see the [Auth API implementation guide](/docs/part-6/implementation-guide/auth/overview).
 
-:::info
-For an overview of the Auth API and its flow, see [Auth API Implementation Guide](/docs/part-6/implementation-guide/auth/overview).
-:::
+Endpoints such as `/challenge` below belong to the sample backend; they are separate from the SaaSus Platform Auth API endpoints.
 
-## Frontend
+## Start sign-in
 
-### Login Screen Component
+The login form accepts an email address or SaaSus Platform login ID and a password.  
+A login ID can be sent directly without a tenant ID or conversion to an email address.
 
-The login screen implements the following elements:
-
-- **Email (or ID) input field**: Enter the user's identifier
-- **Password input field**: Enter the user's password
-- **Login button**: Start the login process
-- **Error message area**: Display authentication errors
-
-<!-- TODO: Add a screenshot of the login screen -->
-
-### Login Processing Flow
-
-The frontend login is implemented in the following sequence:
-
-#### 1. Start sign-in
-
-Send the email (or ID) and password entered by the user to the backend's `POST /sign-in` endpoint.
+The frontend generates the SRP public value and sends it with the identifier to `/challenge` without sending the password.  
+The backend calls `SignIn` using the `USER_SRP_AUTH` flow and returns the `PASSWORD_VERIFIER` challenge values.
 
 ```typescript
-// Login form submission
-const handleLogin = async (identifier: string, password: string) => {
-  try {
-    const response = await fetch("/sign-in", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifier, password }),
-    });
-
-    const data = await response.json();
-
-    if (data.challenge_name) {
-      // If a challenge is returned, proceed to the next step
-      await handleChallenge(data);
-    }
-  } catch (error) {
-    setErrorMessage("Login failed");
-  }
-};
+const srpHelper = new SRPAuthHelper();
+const srpA = srpHelper.getLargeAValue();
+const challengeResponse = await apiClient.post('/challenge', {
+  username: account, // Email address or login ID
+  srp_a: srpA,
+});
 ```
 
-#### 2. Handle challenge response
+## Generate and verify the signature
 
-Use the challenge parameters returned from the backend to send the challenge response to `POST /sign-in/challenge`.
+The frontend generates a signature from the password and challenge values, then sends it to `/verify`.  
+If a remembered device exists, it also sends the device key.
 
 ```typescript
-const handleChallenge = async (challengeData: ChallengeResponse) => {
-  if (challengeData.challenge_name === "NEW_PASSWORD_REQUIRED") {
-    // First login: navigate to the new password screen
-    navigateToNewPasswordPage(challengeData);
-    return;
-  }
-
-  // PASSWORD_VERIFIER: send the challenge response
-  const response = await fetch("/sign-in/challenge", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      challenge_name: challengeData.challenge_name,
-      // Forward the challenge parameters received from the backend
-      ...challengeData.challenge_parameters,
-    }),
-  });
-
-  if (response.ok) {
-    // On success: tokens are saved automatically in HttpOnly Cookies
-    navigateToMainPage();
-  }
-};
+const challenge = challengeResponse.data;
+const key = srpHelper.getPasswordAuthenticationKey(
+  challenge.pool_name, challenge.username, password,
+  challenge.srp_b, challenge.salt
+);
+const timestamp = getNowString();
+const signature = srpHelper.getSignature(
+  challenge.pool_name, challenge.username, challenge.secret_block, timestamp, key
+);
+const result = await apiClient.post('/verify', {
+  username: challenge.username,
+  signature,
+  timestamp,
+  secret_block: challenge.secret_block,
+  session: challenge.session || '',
+  device_key: getDevice(challenge.username)?.key,
+});
 ```
 
-#### 3. Set new password (first login)
+The backend sends the signature in a `PASSWORD_VERIFIER` response to `RespondToSignInChallenge`.  
+When a response includes a `session`, pass it to the next challenge response.  
+The result may contain tokens or another challenge.
 
-When the `NEW_PASSWORD_REQUIRED` challenge is returned, prompt the user for a new password and send it to the backend.
+## Respond to additional challenges
 
-```typescript
-const handleNewPassword = async (
-  newPassword: string,
-  session: string
-) => {
-  const response = await fetch("/sign-in/challenge", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      challenge_name: "NEW_PASSWORD_REQUIRED",
-      new_password: newPassword,
-      session: session,
-    }),
-  });
+For `NEW_PASSWORD_REQUIRED`, the frontend sends the new password and `session` to `/new-password`.  
+The backend passes the new password to `RespondToSignInChallenge`.  
+Check the result because another challenge, such as MFA, can follow a password change.
 
-  if (response.ok) {
-    // After password change, navigate to the main screen
-    navigateToMainPage();
-  }
-};
-```
+For `SOFTWARE_TOKEN_MFA` or `EMAIL_OTP`, send the code and `session` to `/mfa`.  
+The backend uses `SOFTWARE_TOKEN_MFA_CODE` or `EMAIL_OTP_CODE`, respectively.
 
-#### 4. Navigate after login
+After sign-in, the user can configure or disable authenticator-app or email MFA.  
+The sample allows email MFA for email-authenticated users when the email domain and sending configuration are complete; it also disables the option when those settings cannot be confirmed.  
+If the user loses access to the MFA method, an administrator can disable MFA in the SaaS Operations Console.
 
-Once tokens are saved, navigate to the main screen (e.g., user list). Tokens are stored in HttpOnly Cookies, so the frontend does not need to handle them directly.
+## Remembered devices
 
-## Backend
+After authentication, the frontend receives a device key and group key, then generates a device password and verifier.  
+The backend passes the verifier to `ConfirmDevice` and uses `UpdateDeviceStatus` when needed.  
+The device password is stored in browser `localStorage` and is not sent to the backend.
 
-The backend receives requests from the frontend and communicates with the SaaSus Platform Auth API to perform login.
+On a later sign-in, the frontend sends the device key and, if it receives `DEVICE_SRP_AUTH`, generates an SRP signature using the saved device information.  
+The backend responds to the device challenges using `RespondToSignInChallenge`.  
+When device remembering is configured as user opt-in, the login screen displays a checkbox.
 
-### POST /sign-in endpoint
+## Refresh and sign out
 
-Use the email (or ID) and password received from the frontend to call the SaaSus Platform Auth API's `/sign-in`.
+After authentication, the backend stores the tokens in HttpOnly cookies.  
+If a protected API returns 401, the frontend tries `/refresh` once and retries the original request.  
+If refresh fails, the user needs to sign in again.
 
-#### Processing flow
-
-1. Get the email (or ID) and password from the request body
-2. **ID/email conversion**: If the input does not contain `@`, append a dummy domain to convert it into email format
-3. Compute SRP_A and call the SaaSus Platform Auth API's `/sign-in`
-4. Return the challenge response (e.g., `PASSWORD_VERIFIER`) to the frontend
-
-```go
-// POST /sign-in handler
-func signIn(c echo.Context) error {
-    var req SignInRequest
-    if err := c.Bind(&req); err != nil {
-        return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request"})
-    }
-
-    // ID / email conversion
-    email := req.Identifier
-    if !strings.Contains(req.Identifier, "@") {
-        // For ID format, append a dummy domain
-        email = req.Identifier + "@example.auth"
-    }
-
-    // Call the SaaSus Platform Auth API /sign-in
-    // Compute and send SRP_A
-    resp, err := authClient.SignIn(email, req.Password)
-    if err != nil {
-        return c.JSON(http.StatusUnauthorized, map[string]string{"error": "authentication failed"})
-    }
-
-    // Return challenge parameters to the frontend
-    return c.JSON(http.StatusOK, resp)
-}
-```
-
-:::tip ID conversion tips
-When using ID-style login, make sure this dummy domain matches the domain used when registering users on SaaSus Platform. Managing it via environment variables is recommended.
-:::
-
-### POST /sign-in/challenge endpoint
-
-Use the challenge response received from the frontend to call the SaaSus Platform Auth API's `/sign-in/challenge`. Branch handling based on the challenge type.
-
-#### PASSWORD_VERIFIER
-
-A normal password verification flow. Send the challenge response and obtain tokens.
-
-```go
-// POST /sign-in/challenge handler
-func signInChallenge(c echo.Context) error {
-    var req ChallengeRequest
-    if err := c.Bind(&req); err != nil {
-        return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request"})
-    }
-
-    // Call the SaaSus Platform Auth API /sign-in/challenge
-    resp, err := authClient.RespondToChallenge(req)
-    if err != nil {
-        return c.JSON(http.StatusUnauthorized, map[string]string{"error": "challenge failed"})
-    }
-
-    switch resp.ChallengeName {
-    case "":
-        // Authentication complete: set tokens in HttpOnly Cookies
-        setTokenCookies(c, resp.Tokens)
-        return c.JSON(http.StatusOK, map[string]string{"status": "authenticated"})
-
-    case "NEW_PASSWORD_REQUIRED":
-        // First login: a new password is required
-        return c.JSON(http.StatusOK, map[string]interface{}{
-            "challenge_name":       "NEW_PASSWORD_REQUIRED",
-            "session":              resp.Session,
-            "challenge_parameters": resp.ChallengeParameters,
-        })
-
-    default:
-        return c.JSON(http.StatusBadRequest, map[string]string{"error": "unsupported challenge"})
-    }
-}
-```
-
-#### NEW_PASSWORD_REQUIRED
-
-This is the case where a password change is required on first login. Receive the new password and send it to the SaaSus Platform Auth API.
-
-```go
-// New password handling
-// Called when challenge_name is NEW_PASSWORD_REQUIRED
-func handleNewPasswordRequired(c echo.Context, req ChallengeRequest) error {
-    // Send the new password to the SaaSus Platform Auth API
-    resp, err := authClient.RespondToNewPasswordChallenge(
-        req.Session,
-        req.NewPassword,
-    )
-    if err != nil {
-        return c.JSON(http.StatusBadRequest, map[string]string{"error": "password change failed"})
-    }
-
-    // After successful password change, set tokens in HttpOnly Cookies
-    setTokenCookies(c, resp.Tokens)
-    return c.JSON(http.StatusOK, map[string]string{"status": "authenticated"})
-}
-```
-
-:::caution Notes for ID login
-Even in the `NEW_PASSWORD_REQUIRED` flow, when a user logs in with ID format, you must correctly handle the email constructed with the dummy domain. We recommend persisting the converted value (e.g., in session state) at sign-in start.
-:::
-
-## Sign-out
-
-On sign-out, clear all tokens stored in HttpOnly Cookies.
-
-### Backend
-
-```go
-// POST /sign-out handler
-func signOut(c echo.Context) error {
-    // Delete each token cookie (set MaxAge to -1)
-    for _, name := range []string{"access_token", "refresh_token", "id_token"} {
-        c.SetCookie(&http.Cookie{
-            Name:     name,
-            Value:    "",
-            Path:     "/",
-            HttpOnly: true,
-            Secure:   true,
-            SameSite: http.SameSiteStrictMode,
-            MaxAge:   -1, // Delete the cookie immediately
-        })
-    }
-
-    return c.JSON(http.StatusOK, map[string]string{"status": "signed_out"})
-}
-```
-
-### Frontend
-
-```typescript
-const handleLogout = async () => {
-  await fetch("/sign-out", { method: "POST" });
-  // Navigate to the login screen
-  navigateToLoginPage();
-};
-```
+On sign-out, `/logout` calls `RevokeToken` and deletes the cookies after a successful response.  
+See [Authentication security and policy](/docs/part-6/implementation-guide/auth/security) for token handling and CSRF protection.

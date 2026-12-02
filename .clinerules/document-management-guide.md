@@ -6,7 +6,7 @@
 ## 文章の書き方（必須）
 
 日本語の本文を書く・推敲する前に、`japanese-tech-writing.md` を参照し、そこに記載された最新の文章規範に従ってください。規範は外部 Gist の最新版を毎回取得して適用します。
-統一後以下のコマンドを実行してください。
+AI参照用ドキュメントを手動で生成する場合は、以下のコマンドを実行してください。
 ```bash
 make merge_gem
 ```
@@ -206,7 +206,8 @@ make merge_gem
 
 - 拡張子は `.txt`。Docusaurus は `static/` 配下の `.txt` を **そのまま静的配信する** ため、
   MDX としてパースされず、broken link / broken anchor / MDX import の検証対象外
-- 生成物はリポジトリに commit する運用（ドキュメント更新時に `make merge_gem` で再生成して PR に含める）
+- 生成物はGit管理しない。`npm run start`、`npm run start-en`、`npm run start-ja`、`npm run build`、`npm run deploy` の実行前に自動生成する
+- 日本語版の生成元が `main` に反映された場合、GitHub Actionsで生成してGoogle Driveの既存ファイルを更新する
 - ファイル名は固定（`knowledge.txt`, `knowledge.ja.txt`）で、再実行のたびに上書きされる
 - `*/ai-reference/*` パスは結合元の探索から除外される（出力が再帰的に取り込まれないように）
 - URL アクセス例（dev / build とも同パス）：

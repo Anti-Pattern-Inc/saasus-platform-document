@@ -375,6 +375,7 @@ const sidebars = {
               items: [
                 "part-6/implementation-guide/sample-application/overview",
                 "part-6/implementation-guide/sample-application/authentication",
+                "part-6/implementation-guide/sample-application/authentication-pkce",
                 "part-6/implementation-guide/sample-application/multi-factor-authentication",
                 "part-6/implementation-guide/sample-application/activity-history-log",
                 "part-6/implementation-guide/sample-application/trace-id-log-analysis",
@@ -564,6 +565,11 @@ const sidebars = {
       type: "category",
       label: "Changelog",
       items: [
+        {
+          label: "2026/11/30",
+          type: "doc",
+          id: "changelog/20261130",
+        },
         {
           label: "2026/11/11",
           type: "doc",
