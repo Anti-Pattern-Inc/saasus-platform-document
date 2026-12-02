@@ -3,7 +3,7 @@
 - Locale: `ja`
 - Docs source: `i18n/ja/docusaurus-plugin-content-docs/current`
 - API source: `api`
-- Generated: `2026-12-01 10:28:04 +0900`
+- Generated: `2026-12-01 17:51:50 +0900`
 
 ---
 ## changelog/20221224.md
@@ -6244,527 +6244,191 @@ SDK 例は [ユーザー情報取得 API 実装例](/ja/docs/part-6/implementati
 ---
 ## part-6/implementation-guide/auth/advanced-sign-in.md
 ````markdown
-メールアドレスの代わりに、**ユーザー名＋テナントID** でログインするID認証方式の実装方法を解説します。
-IDログインは単独で実装することも、メールアドレスログインと併用することもできます。SRP認証の計算処理やトークン検証（`POST /verify`）の仕組みはメールアドレスログインと同じで、チャレンジリクエストのエンドポイントとパラメータのみが異なります。
-:::info
-基本のメールアドレスログインの実装については [認証APIを利用した基本実装](/docs/part-6/implementation-guide/auth/basic-sign-in) を、認証APIの全体像については [認証API実装ガイド](/docs/part-6/implementation-guide/auth/overview) をご参照ください。
-:::
-## 概要
-IDログインでは、SaaSus Platform のテナント属性に設定された `login_domain` を利用します。バックエンドがテナント情報を取得し、`ユーザー名 + login_domain`（例: `taro` + `@example.com` = `taro@example.com`）を結合して SaaSus Platform Auth API に送信します。
-これにより、ユーザーはメールアドレス全体を覚えていなくても、ユーザー名とテナントIDだけでログインできるようになります。複数テナントを運用する SaaS において、テナントごとに完結したログイン体験を提供したい場合に有効です。
+テナント属性を使い、テナント内のユーザー名とテナント ID からメールアドレスを組み立ててログインする応用例を説明します。
+テナントごとに異なる `login_domain` を設定すると、ユーザー名は各テナント内で一意であればよく、別のテナントで同じユーザー名を使用できます。
+サンプルの基本ログインは、メールアドレスまたは SaaSus Platform のログイン ID を直接使用できます。
+この応用例は、そのログイン ID を使う方式とは別の実装です。
+基本の認証フローは [認証 API を利用した基本実装](/docs/part-6/implementation-guide/auth/basic-sign-in) を参照してください。
 ## 前提条件
-IDログインを実装するためには、以下の前提条件をすべて満たしている必要があります。
-### 1. SaaSus Platform 側の設定
-#### テナント属性 `login_domain` が定義されていること
-SaaS 運用コンソールの「テナント属性」設定で、`login_domain` という名前のテナント属性を追加してください。
-- **属性名**: `login_domain`
-- **属性タイプ**: 文字列（string）
-- **値の形式**: `@` を含むドメイン部分（例: `@example.com`、`@tenant1.example.com`）
-:::tip 値の形式について
-`login_domain` には**メールアドレスの `@` 以降を含む形式**で設定します（例: `@example.com`）。これにより `user_id` と単純結合した際に有効なメールアドレス形式になります。`@` を含まないドメイン名のみで設定すると、結合時に正しいメールアドレスにならず認証に失敗します。
-:::
-#### 対象テナントに `login_domain` の値が設定されていること
-ログイン対象となるテナントごとに、上記で定義した `login_domain` 属性に値が設定されている必要があります。値が未設定のテナントに対しては、IDログイン処理が失敗します。
-#### ユーザーが `ユーザー名 + login_domain` の形式で SaaSus Platform に登録されていること
-たとえば `login_domain` が `@example.com` のテナントで `taro` というID名でログインさせたい場合、SaaSus Platform 側のユーザーは `taro@example.com` というメールアドレスで登録されている必要があります。
-### 2. アプリケーション側の前提
-#### メールアドレスログインの基本実装が完了していること
-IDログインは、基本のメールアドレスログイン（`POST /sign-in` および `POST /sign-in/challenge`）の仕組みの上に成り立ちます。先に [認証APIを利用した基本実装](/docs/part-6/implementation-guide/auth/basic-sign-in) を完了させた状態が前提です。
-具体的には、以下が動作している必要があります：
-- フロントエンドからの SRP_A 生成と送信
-- バックエンドの `POST /sign-in` エンドポイント
-- SRP 署名計算とトークン取得（`POST /verify` または `POST /sign-in/challenge`）
-- HttpOnly Cookie によるトークン管理
-#### テナント情報を取得する権限を持つ API キーが設定されていること
-バックエンドから SaaSus Platform Auth API の `GetTenant` を呼び出すため、テナント情報の参照権限を持つ API キーがアプリケーションに設定されている必要があります。
-### 3. UI 上の前提
-#### ユーザーがテナントIDを把握できる手段があること
-IDログインではユーザーがテナントIDを入力する必要があるため、以下のいずれかの方法でテナントIDをユーザーに提示する必要があります：
-- テナント固有のログインURLを配布する（例: `https://app.example.com/login?tenant_id=xxx`）
-- ログイン画面でテナントIDの入力欄を設ける
-- ログイン前のテナント選択画面を設ける
-本サンプルアプリケーションでは、URLクエリパラメータ `?tenant_id=xxx` での事前指定と、フォームでの直接入力の両方をサポートしています。
-## フロントエンド
-### 入力項目
-IDログインでは、フロントエンドで以下の入力を受け付けます：
-- **ユーザー名**: メールアドレスの `@` より前の部分（例: `taro`）
-- **テナントID**: ログイン対象のテナントID
-- **パスワード**: ユーザーのパスワード（SRP計算にのみ使用し、サーバーには送信しない）
-テナントIDは、URLクエリパラメータ `?tenant_id=xxx` で事前に指定することもできます。これにより、テナント固有のログインURLを配布するといった運用が可能です。
-### チャレンジリクエスト
-IDログインでは、メールアドレスログインの `/challenge` の代わりに `/challenge-id` エンドポイントを呼び出します。
+- テナントの文字列属性 `login_domain` を定義し、各テナントに `@example.com` のような値を設定する。
+- ユーザーを、ユーザー名と `login_domain` を結合したメールアドレスで登録する。
+たとえば、ユーザー名が `taro`、`login_domain` が `@example.com` の場合、`taro@example.com` として登録されたユーザーを認証します。
+テナント ID は画面で入力するか、ログイン URL の `?tenant_id=...` で指定します。
+## ログインの流れ
+1. フロントエンドはユーザー名、テナント ID、ブラウザで生成した SRP の公開値を、サンプルの `/challenge-id` に送信します。
+2. バックエンドは `GetTenant` でテナント属性の `login_domain` を取得し、ユーザー名と結合します。
+3. バックエンドは結合したメールアドレスと公開値を指定して `SignIn` を呼び出し、チャレンジをフロントエンドに返します。
+4. 以降は基本ログインと同じように、フロントエンドで署名を生成し、`/verify` に送信します。
 ```typescript
-// IDログイン時のチャレンジリクエスト
-const challengeResponse = await apiClient.post('/challenge-id', {
+const response = await apiClient.post('/challenge-id', {
   user_id: userId,
   tenant_id: tenantId,
   srp_a: srpA,
 });
 ```
-チャレンジ取得以降の処理（SRP署名計算、`POST /verify` によるトークン取得）はメールアドレスログインと同じです。
-## バックエンド
-### POST /challenge-id エンドポイント
-ID認証用のチャレンジエンドポイントです。メールアドレスの代わりに `user_id` と `tenant_id` を受け取ります。
-#### リクエスト構造体
-```go
-// ChallengeIdRequest はID認証用チャレンジリクエストの構造体
-type ChallengeIdRequest struct {
-	UserID   string `json:"user_id" binding:"required"`
-	TenantID string `json:"tenant_id" binding:"required"`
-	SrpA     string `json:"srp_a" binding:"required"`
-}
-```
-#### 処理の流れ
-1. リクエストボディから `user_id`、`tenant_id`、`srp_a` を取得
-2. **テナント情報を取得**: SaaSus Platform Auth API でテナント情報を取得し、テナント属性から `login_domain` を読み取る
-3. **USERNAME を構成**: `user_id + login_domain` を結合（例: `taro` + `@example.com` = `taro@example.com`）
-4. SaaSus Platform Auth API の `/sign-in` を呼び出し、SRP認証を開始
-5. チャレンジパラメータをフロントエンドに返却
-```go
-func challengeId(c echo.Context) error {
-	var req ChallengeIdRequest
-	if err := c.Bind(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, ChallengeResponse{
-			Success: false,
-			Message: "Invalid request format",
-		})
-	}
-	ctx := context.Background()
-	// テナント情報を取得してlogin_domain属性を読み取る
-	tenantResponse, err := authClient.GetTenantWithResponse(ctx, req.TenantID)
-	if err != nil || tenantResponse.JSON200 == nil {
-		return c.JSON(http.StatusBadRequest, ChallengeResponse{
-			Success: false,
-			Message: "Tenant not found",
-		})
-	}
-	// テナント属性からlogin_domainを取得
-	tenant := tenantResponse.JSON200
-	loginDomain := ""
-	if tenant.Attributes != nil {
-		if domain, ok := tenant.Attributes["login_domain"]; ok {
-			if domainStr, ok := domain.(string); ok {
-				loginDomain = domainStr
-			}
-		}
-	}
-	if loginDomain == "" {
-		return c.JSON(http.StatusBadRequest, ChallengeResponse{
-			Success: false,
-			Message: "Tenant does not have login_domain attribute configured",
-		})
-	}
-	// user_id + login_domain でUSERNAMEを構成
-	// 例: "taro" + "@example.com" = "taro@example.com"
-	username := req.UserID + loginDomain
-	// SaaSus Platform Auth API にSignInリクエストを送信
-	signInParam := authapi.SignInParam{
-		SignInFlow: authapi.USERSRPAUTH,
-		SignInParameters: &map[string]string{
-			"USERNAME": username,
-			"SRP_A":    req.SrpA,
-		},
-	}
-	signInResponse, err := authClient.SignInWithResponse(ctx, signInParam)
-	if err != nil || signInResponse.JSON200 == nil {
-		return c.JSON(http.StatusInternalServerError, ChallengeResponse{
-			Success: false,
-			Message: "SignIn challenge failed",
-		})
-	}
-	// チャレンジパラメータを返却（以降はメールアドレスログインと同じverifyフロー）
-	signInResult := signInResponse.JSON200
-	challengeParameters := *signInResult.ChallengeParameters
-	session := ""
-	if signInResult.Session != nil {
-		session = *signInResult.Session
-	}
-	return c.JSON(http.StatusOK, ChallengeResponse{
-		Success:     true,
-		Message:     "Challenge parameters retrieved",
-		SrpB:        challengeParameters["SRP_B"],
-		Salt:        challengeParameters["SALT"],
-		SecretBlock: challengeParameters["SECRET_BLOCK"],
-		PoolName:    challengeParameters["POOL_NAME"],
-		Username:    challengeParameters["USER_ID_FOR_SRP"],
-		Session:     session,
-	})
-}
-```
-## IDログインの処理フロー
-```mermaid
-sequenceDiagram
-    participant F as フロントエンド(React)
-    participant B as バックエンド(Go)
-    participant A as SaaSus Platform Auth API
-    F->>B: 1. user_id + tenant_id + srp_a を送信
-    rect rgba(232, 245, 233, 1)
-      B->>A: 2. GetTenant(tenant_id)
-      A-->>B: 3. login_domain 取得
-    end
-    rect rgba(232, 245, 233, 1)
-      B->>A: 4. POST /sign-in (USERNAME=user_id+domain)
-      A-->>B: 5. チャレンジレスポンス
-    end
-    B-->>F: 6. チャレンジパラメータ
-    Note over F: 7. SRP署名計算 (ブラウザ内)
-    rect rgba(232, 245, 233, 1)
-      F->>B: 8. POST /verify（共通）
-      B->>A: 9. RespondToAuthChallenge
-      A-->>B: 10. トークン返却
-      B-->>F: 11. トークン (Cookie)
-    end
-```
-メールアドレスログインとの主な差分は **ステップ2〜4** です。テナント情報から `login_domain` を取得し、`user_id` と結合して USERNAME を構成する処理が追加されています。ステップ7以降の SRP 署名計算とトークン取得（`POST /verify`）は共通です。
+`/challenge-id` はサンプルのバックエンドに用意したエンドポイントです。
+パスワードは通常ログイン時の SRP 計算に使用し、バックエンドには送信しません。
 ````
 
 ---
 ## part-6/implementation-guide/auth/basic-sign-in.md
 ````markdown
-認証APIサンプルアプリケーションを題材に、独自ログイン画面からのログイン処理とログアウト処理の実装方法を解説します。
-:::info
-認証APIの概要やフローについては、[認証API実装ガイド](/docs/part-6/implementation-guide/auth/overview)をご参照ください。
-:::
-## フロントエンド
-### ログイン画面コンポーネント
-ログイン画面では、以下の要素を実装します：
-- **メールアドレス（または ID）入力フィールド**: ユーザーの識別子を入力
-- **パスワード入力フィールド**: ユーザーのパスワードを入力
-- **ログインボタン**: ログイン処理を開始
-- **エラーメッセージ表示領域**: 認証エラー時のメッセージを表示
-<!-- TODO: ログイン画面のスクリーンショットを追加 -->
-### ログイン処理のフロー
-フロントエンドのログイン処理は、以下の流れで実装します：
-#### 1. ログイン開始
-ユーザーが入力したメールアドレス（または ID）とパスワードを、バックエンドの `POST /sign-in` エンドポイントに送信します。
+[サンプルアプリケーション](https://github.com/saasus-platform/implementation-sample-auth-api) のログイン、追加認証、トークン更新、ログアウトの処理を説明します。
+認証フローの概要は [認証 API 実装ガイド](/docs/part-6/implementation-guide/auth/overview) を参照してください。
+以下の `/challenge` などはサンプルのバックエンドに用意したエンドポイントです。
+SaaSus Platform Auth API のエンドポイントとは異なります。
+## ログインの開始
+ログイン画面は、メールアドレスまたは SaaSus Platform のログイン ID とパスワードを受け付けます。
+ログイン ID をそのまま使用する場合、テナント ID の入力やメールアドレスへの変換は不要です。
+フロントエンドは SRP の公開値 `SRP_A` を生成し、入力された識別子とともにバックエンドの `/challenge` に送信します。
+パスワードは送信しません。
 ```typescript
-// ログインフォームの送信処理
-const handleLogin = async (identifier: string, password: string) => {
-  try {
-    const response = await fetch("/sign-in", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifier, password }),
-    });
-    const data = await response.json();
-    if (data.challenge_name) {
-      // チャレンジが返された場合、次のステップへ
-      await handleChallenge(data);
-    }
-  } catch (error) {
-    setErrorMessage("ログインに失敗しました");
-  }
-};
+const srpHelper = new SRPAuthHelper();
+const srpA = srpHelper.getLargeAValue();
+const challengeResponse = await apiClient.post('/challenge', {
+  username: account, // メールアドレスまたはログイン ID
+  srp_a: srpA,
+});
 ```
-#### 2. チャレンジレスポンスの処理
-バックエンドから返されたチャレンジパラメータを使って、チャレンジレスポンスをバックエンドの `POST /sign-in/challenge` に送信します。
+バックエンドは受け取った `USERNAME` と `SRP_A` を使い、SaaSus Platform の `SignIn` を `USER_SRP_AUTH` フローで呼び出します。
+`PASSWORD_VERIFIER` チャレンジを受け取ると、署名の計算に必要な値をフロントエンドに返します。
+## 署名の生成と検証
+フロントエンドはチャレンジの値とパスワードから署名を生成し、`/verify` に送信します。
+記憶済み端末がある場合は、端末キーも送信します。
 ```typescript
-const handleChallenge = async (challengeData: ChallengeResponse) => {
-  if (challengeData.challenge_name === "NEW_PASSWORD_REQUIRED") {
-    // 初回ログイン時: 新パスワード設定画面へ遷移
-    navigateToNewPasswordPage(challengeData);
-    return;
-  }
-  // PASSWORD_VERIFIER の場合: チャレンジレスポンスを送信
-  const response = await fetch("/sign-in/challenge", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      challenge_name: challengeData.challenge_name,
-      // バックエンドから受け取ったチャレンジパラメータをそのまま送信
-      ...challengeData.challenge_parameters,
-    }),
-  });
-  if (response.ok) {
-    // ログイン成功: トークンは HttpOnly Cookie に自動保存される
-    navigateToMainPage();
-  }
-};
+const challenge = challengeResponse.data;
+const key = srpHelper.getPasswordAuthenticationKey(
+  challenge.pool_name, challenge.username, password,
+  challenge.srp_b, challenge.salt
+);
+const timestamp = getNowString();
+const signature = srpHelper.getSignature(
+  challenge.pool_name, challenge.username, challenge.secret_block, timestamp, key
+);
+const result = await apiClient.post('/verify', {
+  username: challenge.username,
+  signature,
+  timestamp,
+  secret_block: challenge.secret_block,
+  session: challenge.session || '',
+  device_key: getDevice(challenge.username)?.key,
+});
 ```
-#### 3. 新パスワード設定（初回ログイン時）
-`NEW_PASSWORD_REQUIRED` チャレンジが返された場合、ユーザーに新しいパスワードの入力を求め、バックエンドに送信します。
-```typescript
-const handleNewPassword = async (
-  newPassword: string,
-  session: string
-) => {
-  const response = await fetch("/sign-in/challenge", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      challenge_name: "NEW_PASSWORD_REQUIRED",
-      new_password: newPassword,
-      session: session,
-    }),
-  });
-  if (response.ok) {
-    // パスワード変更成功後、メイン画面へ遷移
-    navigateToMainPage();
-  }
-};
-```
-#### 4. ログイン後の画面遷移
-トークンの保存が完了したら、メイン画面（ユーザー一覧画面など）に遷移します。トークンは HttpOnly Cookie に保存されるため、フロントエンドで直接トークンを操作する必要はありません。
-## バックエンド
-バックエンドでは、フロントエンドからのリクエストを受け取り、SaaSus Platform Auth API と通信してログイン処理を行います。
-### POST /sign-in エンドポイント
-フロントエンドから受け取ったメールアドレス（または ID）とパスワードを使って、SaaSus Platform Auth API の `/sign-in` を呼び出します。
-#### 処理の流れ
-1. リクエストボディからメールアドレス（または ID）とパスワードを取得
-2. **ID/メールアドレス変換**: 入力値に `@` が含まれていない場合、ダミードメインを付与してメールアドレス形式に変換
-3. SRP_A を計算して SaaSus Platform Auth API の `/sign-in` を呼び出し
-4. チャレンジレスポンス（`PASSWORD_VERIFIER` 等）をフロントエンドに返却
-```go
-// POST /sign-in ハンドラ
-func signIn(c echo.Context) error {
-    var req SignInRequest
-    if err := c.Bind(&req); err != nil {
-        return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request"})
-    }
-    // ID/メールアドレスの変換処理
-    email := req.Identifier
-    if !strings.Contains(req.Identifier, "@") {
-        // ID形式の場合、ダミードメインを付与
-        email = req.Identifier + "@example.auth"
-    }
-    // SaaSus Platform Auth API の /sign-in を呼び出し
-    // SRP_A の計算と送信を行う
-    resp, err := authClient.SignIn(email, req.Password)
-    if err != nil {
-        return c.JSON(http.StatusUnauthorized, map[string]string{"error": "authentication failed"})
-    }
-    // チャレンジパラメータをフロントエンドに返却
-    return c.JSON(http.StatusOK, resp)
-}
-```
-:::tip ID 変換のポイント
-ID 形式でのログインを利用する場合、このダミードメインは SaaSus Platform にユーザーを登録する際に使用したドメインと一致させてください。環境変数などで管理するのが推奨です。
-:::
-### POST /sign-in/challenge エンドポイント
-フロントエンドから受け取ったチャレンジレスポンスを使って、SaaSus Platform Auth API の `/sign-in/challenge` を呼び出します。チャレンジの種類に応じて処理を分岐します。
-#### PASSWORD_VERIFIER の場合
-通常のパスワード検証フローです。チャレンジレスポンスを送信してトークンを取得します。
-```go
-// POST /sign-in/challenge ハンドラ
-func signInChallenge(c echo.Context) error {
-    var req ChallengeRequest
-    if err := c.Bind(&req); err != nil {
-        return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request"})
-    }
-    // SaaSus Platform Auth API の /sign-in/challenge を呼び出し
-    resp, err := authClient.RespondToChallenge(req)
-    if err != nil {
-        return c.JSON(http.StatusUnauthorized, map[string]string{"error": "challenge failed"})
-    }
-    switch resp.ChallengeName {
-    case "":
-        // 認証完了: トークンを HttpOnly Cookie にセット
-        setTokenCookies(c, resp.Tokens)
-        return c.JSON(http.StatusOK, map[string]string{"status": "authenticated"})
-    case "NEW_PASSWORD_REQUIRED":
-        // 初回ログイン: 新パスワード設定が必要
-        return c.JSON(http.StatusOK, map[string]interface{}{
-            "challenge_name":       "NEW_PASSWORD_REQUIRED",
-            "session":              resp.Session,
-            "challenge_parameters": resp.ChallengeParameters,
-        })
-    default:
-        return c.JSON(http.StatusBadRequest, map[string]string{"error": "unsupported challenge"})
-    }
-}
-```
-#### NEW_PASSWORD_REQUIRED の場合
-初回ログイン時にパスワード変更が求められるケースです。新しいパスワードを受け取り、SaaSus Platform Auth API に送信します。
-```go
-// 新パスワード設定処理
-// challenge_name が NEW_PASSWORD_REQUIRED の場合に呼ばれる
-func handleNewPasswordRequired(c echo.Context, req ChallengeRequest) error {
-    // SaaSus Platform Auth API に新パスワードを送信
-    resp, err := authClient.RespondToNewPasswordChallenge(
-        req.Session,
-        req.NewPassword,
-    )
-    if err != nil {
-        return c.JSON(http.StatusBadRequest, map[string]string{"error": "password change failed"})
-    }
-    // パスワード変更成功後、トークンを HttpOnly Cookie にセット
-    setTokenCookies(c, resp.Tokens)
-    return c.JSON(http.StatusOK, map[string]string{"status": "authenticated"})
-}
-```
-:::caution ID ログイン時の注意
-`NEW_PASSWORD_REQUIRED` のフローでも、ID 形式でログインしたユーザーの場合はダミードメインを付与したメールアドレスを正しく扱う必要があります。ログイン開始時に変換した値をセッション等で保持しておくことを推奨します。
-:::
-## ログアウト処理
-ログアウト時は、HttpOnly Cookie に保存したすべてのトークンをクリアします。
-### バックエンド
-```go
-// POST /sign-out ハンドラ
-func signOut(c echo.Context) error {
-    // 各トークンの Cookie を削除（MaxAge を -1 に設定）
-    for _, name := range []string{"access_token", "refresh_token", "id_token"} {
-        c.SetCookie(&http.Cookie{
-            Name:     name,
-            Value:    "",
-            Path:     "/",
-            HttpOnly: true,
-            Secure:   true,
-            SameSite: http.SameSiteStrictMode,
-            MaxAge:   -1, // Cookie を即座に削除
-        })
-    }
-    return c.JSON(http.StatusOK, map[string]string{"status": "signed_out"})
-}
-```
-### フロントエンド
-```typescript
-const handleLogout = async () => {
-  await fetch("/sign-out", { method: "POST" });
-  // ログイン画面へ遷移
-  navigateToLoginPage();
-};
-```
+バックエンドは `RespondToSignInChallenge` の `PASSWORD_VERIFIER` に署名などを渡します。
+チャレンジの応答に `session` が含まれる場合は、次の応答にもその値を指定します。
+認証結果が返る場合と、追加のチャレンジが返る場合があります。
+## 追加チャレンジへの応答
+`NEW_PASSWORD_REQUIRED` が返った場合、フロントエンドは新しいパスワードと `session` を `/new-password` に送ります。
+バックエンドは `RespondToSignInChallenge` に新しいパスワードを渡します。
+パスワード変更後にも MFA などの追加チャレンジが返る場合があるため、結果を確認します。
+`SOFTWARE_TOKEN_MFA` または `EMAIL_OTP` が返った場合、認証コードと `session` を `/mfa` に送ります。
+バックエンドはチャレンジに応じて `SOFTWARE_TOKEN_MFA_CODE` または `EMAIL_OTP_CODE` を指定します。
+ログイン後の画面では、認証アプリまたはメールによる MFA の設定と無効化ができます。
+メール方式は、メールアドレス認証のユーザーで、メール送信ドメインなどの設定が完了している場合に選択できます。
+サンプルは設定を確認できない場合もメール方式を選択不可にします。
+MFA の認証手段を利用できなくなった場合は、SaaS 運用コンソールで管理者が解除します。
+## 端末記憶
+端末記憶を利用する場合、認証後に端末キーと端末グループキーを受け取り、ブラウザで端末認証用パスワードと検証値を生成します。
+バックエンドは検証値などを `ConfirmDevice` に渡し、必要に応じて `UpdateDeviceStatus` で記憶状態を設定します。
+端末認証用パスワードはブラウザの `localStorage` に保存し、バックエンドには送信しません。
+次回のログインでは端末キーを送信し、`DEVICE_SRP_AUTH` が返ると、保存した端末情報を使って SRP の署名を生成します。
+バックエンドは端末のチャレンジにも `RespondToSignInChallenge` で応答します。
+端末記憶の設定がユーザーによる選択の場合は、ログイン画面にチェックボックスを表示します。
+## トークン更新とログアウト
+認証完了時、バックエンドはトークンを HttpOnly Cookie に保存します。
+ログイン後の対象 API で 401 が返った場合、フロントエンドは `/refresh` でトークンの更新を一度試し、元のリクエストを再実行します。
+更新できない場合は再ログインが必要です。
+ログアウト時は `/logout` から `RevokeToken` を呼び出し、成功後に Cookie を削除します。
+サンプルのトークン管理と CSRF 対策は [認証セキュリティ・ポリシーの実装](/docs/part-6/implementation-guide/auth/security) を参照してください。
 ````
 
 ---
 ## part-6/implementation-guide/auth/overview.md
 ````markdown
-SaaSus Platform 認証APIを使って、独自のログイン画面からログイン処理を実装するための概要を説明します。
-:::info
-基本実装の具体的なコードは [認証APIを利用した基本実装](/docs/part-6/implementation-guide/auth/basic-sign-in) を、応用例は [認証APIを利用した応用例（IDログイン）](/docs/part-6/implementation-guide/auth/advanced-sign-in) を、セキュリティ実装は [認証セキュリティ・ポリシーの実装](/docs/part-6/implementation-guide/auth/security) をご参照ください。
-:::
-## 認証APIとは
-認証APIは、SaaSus Platform が提供する標準のホステッドログイン画面を使用せず、SaaS プロバイダーが独自に構築した UI からログイン機能を実装するための API です。
-サーバーサイドから SaaSus Platform Auth API（`/sign-in` および `/sign-in/challenge`）を呼び出すことで、ID トークン・アクセストークン・リフレッシュトークンを取得でき、以降の API 呼び出しや認可に利用します。
-本ドキュメントでは、この認証APIを使って「独自ログイン画面」を使った、ログイン処理を実装する方法を説明します。
-## 認証APIでできること
-### 独自ログイン画面からのメールアドレス＋パスワード認証
-SaaSus Platform 標準ログイン画面を利用せず、自社ブランドの UI からログイン処理を行えます。ログイン画面のデザインやUXをカスタマイズできます。
-### トークン（ID／アクセス／リフレッシュトークン）の取得
-正常に認証が完了すると、SaaSus Platform API 呼び出しに必要な各種トークンが取得できます。
-## 認証フローとアーキテクチャ
-認証APIは、Secure Remote Password（SRP）プロトコルに基づいた **2段階認証フロー** です。単にパスワードを送信するのではなく、チャレンジ＆レスポンス方式で安全に認証を行います。
-### 認証フロー概要
+SaaSus Platform の認証 API を使って、独自のログイン画面を実装する方法を説明します。
+実装例は [サンプルアプリケーション](https://github.com/saasus-platform/implementation-sample-auth-api) を参照してください。
+## サンプルの機能
+サンプルは React と TypeScript のフロントエンド、Go のバックエンドで構成されています。
+メールアドレスまたはログイン ID によるログインのほか、次の機能を実装しています。
+- 仮パスワードでログインした後のパスワード変更
+- 認証アプリとメールによる多要素認証（MFA）のログイン、設定、無効化
+- 端末記憶と記憶した端末によるログイン
+- ユーザー情報の表示、トークン更新、ログアウト
+- テナント属性を使ってユーザー名からメールアドレスを組み立てるログインの応用例
+MFA、端末記憶、トークン更新などは、利用する SaaSus Platform 環境の設定に合わせて動作を確認してください。
+起動方法と前提条件はサンプルの README を参照してください。
+## ログインの流れ
+サンプルの通常ログインでは Secure Remote Password（SRP）を使います。
+ブラウザで署名を生成し、パスワード自体はバックエンドに送信しません。
 ```mermaid
 sequenceDiagram
     actor U as ユーザー
-    participant F as フロントエンド(React)
-    participant B as バックエンド(Go)
+    participant F as フロントエンド
+    participant B as バックエンド
     participant A as SaaSus Platform Auth API
-    U->>F: メールアドレス・パスワード入力
-    Note over F: SRP_A を生成
-    rect rgba(232, 245, 233, 1)
-      F->>B: 1. サインイン開始 (SRP_A を送信)
-      Note right of F: ※パスワードは送信しない
-      B->>A: 2. POST /sign-in (SRP_A)
-      A-->>B: 3. チャレンジ情報返却 (SRP_B, SALT 等)
-      B-->>F: 4. チャレンジ情報を転送
-    end
-    Note over F: 署名(PASSWORD_CLAIM_SIGNATURE)を生成
-    rect rgba(232, 245, 233, 1)
-      F->>B: 5. 署名を送信
-      B->>A: 6. POST /sign-in/challenge (署名)
-      A-->>B: 7. トークン発行
-      B-->>F: 8. トークンを返却 (HttpOnly Cookie)
-    end
+    U->>F: メールアドレスまたはログイン ID、パスワードを入力
+    F->>B: POST /challenge（識別子、SRP_A）
+    B->>A: SignIn
+    A-->>B: PASSWORD_VERIFIER チャレンジ
+    B-->>F: 署名の生成に必要な値
+    F->>B: POST /verify（署名など）
+    B->>A: RespondToSignInChallenge
+    A-->>B: 追加チャレンジまたはトークン
+    B-->>F: 追加チャレンジまたは HttpOnly Cookie
 ```
 ### フローの詳細
-1. **認証開始**: フロントエンドでメールアドレス（または ID）とパスワードを入力し、SRP_A を生成してバックエンドに送信します（パスワードは送信しません）。
-2. **チャレンジ情報取得**: バックエンドが SRP_A を SaaSus Platform Auth API の `/sign-in` に送信します。
-3. **チャレンジ情報受信**: SaaSus Platform Auth API からチャレンジ情報（SRP_B, SALT, SECRET_BLOCK など）がバックエンドに返されます。
-4. **チャレンジ情報転送**: バックエンドがチャレンジ情報をフロントエンドに返却します。
-5. **署名生成と送信**: フロントエンドが署名（`PASSWORD_CLAIM_SIGNATURE` など）を生成し、バックエンドに送信します。
-6. **検証の依頼**: バックエンドが署名とチャレンジ情報を SaaSus Platform Auth API の `/sign-in/challenge` に送信します。
-7. **トークン発行**: 認証成功時、ID トークン・アクセストークン・リフレッシュトークンがバックエンドに返却されます。
-8. **トークン保存**: バックエンドが HttpOnly Cookie でトークンをフロントエンドに返します。
-:::info SRP プロトコルのメリット
-SRP（Secure Remote Password）プロトコルでは、パスワードそのものをネットワーク上に平文で送信しません。ハッシュ化や SRP 計算を通じて認証を行うため、中間者攻撃に対してもセキュアな認証が実現できます。フロントエンドだけで SRP 計算を完結させるのは複雑なため、本サンプルアプリケーションでは、フロントエンドで SRP_A や署名の生成を行い、バックエンドが SaaSus Platform API との通信を仲介する構成をとっています。
-:::
-### チャレンジの種類と分岐処理
-SaaSus Platform Auth API から返されるチャレンジには、以下の種類があります：
-| チャレンジ名 | 説明 | 処理 |
-|---|---|---|
-| `PASSWORD_VERIFIER` | 通常のパスワード検証 | チャレンジレスポンスを送信してトークンを取得 |
-| `NEW_PASSWORD_REQUIRED` | 初回ログイン時のパスワード変更 | 新しいパスワードの入力を求め、再度チャレンジを送信 |
-## サンプルアプリケーションの構成
-本実装ガイドのサンプルアプリケーションは、以下のリポジトリで公開しています。
-- GitHub: [saasus-platform/implementation-sample-auth-api](https://github.com/saasus-platform/implementation-sample-auth-api)
-技術スタックは以下の通りです：
-| 項目 | 技術スタック |
-|---|---|
-| フロントエンド | React + TypeScript |
-| バックエンド | Go |
-| トークン管理 | HttpOnly Cookie |
-| セキュリティ | CSRF 対策 |
-### 実装されている画面・機能
-- **ログイン画面**: メールアドレスログインとIDログインのタブ切り替えUI
-![ログイン画面](/img/part-6/implementation-guide/auth/overview/login-screen.png)
-- **新パスワード設定画面**: 初回ログイン時のパスワード変更
-- **認証API**: SaaSus Platform Auth API との SRP 認証フロー
-- **IDログイン**: テナント属性 `login_domain` を活用したユーザー名＋テナントIDによるログイン
-- **トークン管理**: HttpOnly Cookie による安全なトークン保存
-- **ログアウト処理**: Cookie クリアによるセッション終了
-具体的な実装内容は、[認証APIを利用した基本実装](/docs/part-6/implementation-guide/auth/basic-sign-in) をご覧ください。
+1. フロントエンドは `/challenge` でログインを開始し、チャレンジを受け取ります。
+2. フロントエンドは署名を生成し、`/verify` で検証を依頼します。
+3. 必要に応じて、パスワード変更、MFA、端末認証のチャレンジに応答します。
+4. 認証完了後、バックエンドはトークンを Cookie に保存します。
+新しいパスワードを設定する場合は、ブラウザからバックエンドに新しいパスワードを送ります。
+| チャレンジ | サンプルの処理 |
+| --- | --- |
+| `PASSWORD_VERIFIER` | SRP で生成した署名を送信する |
+| `NEW_PASSWORD_REQUIRED` | 新しいパスワードを設定する |
+| `SOFTWARE_TOKEN_MFA`、`EMAIL_OTP` | 認証コードを入力する |
+| `DEVICE_SRP_AUTH`、`DEVICE_PASSWORD_VERIFIER` | 保存した端末情報を使って端末を認証する |
+チャレンジに `session` が含まれる場合は、次の応答にその値を引き継ぎます。
+これは認証の途中経過を識別する値で、ログイン後の Cookie とは別です。
+## 独自画面の制約
+- 確認コードを使い、利用者自身でパスワードを再設定する公開 API はありません。
+- Google・SAML ログインでは、外部認証後に SaaSus Platform の提供画面へ戻ります。
+- テナント招待メールのリンク先は SaaSus Platform の提供画面です。
+## 関連ページ
+- [認証 API を利用した基本実装](/docs/part-6/implementation-guide/auth/basic-sign-in)
+- [テナント属性を使ったログインの応用例](/docs/part-6/implementation-guide/auth/advanced-sign-in)
+- [認証セキュリティ・ポリシーの実装](/docs/part-6/implementation-guide/auth/security)
 ````
 
 ---
 ## part-6/implementation-guide/auth/security.md
 ````markdown
-認証APIで取得したトークンを安全に管理するためのセキュリティ実装について解説します。
-:::info
-認証APIの全体像については [認証API実装ガイド](/docs/part-6/implementation-guide/auth/overview) を、ログイン処理の実装については [認証APIを利用した基本実装](/docs/part-6/implementation-guide/auth/basic-sign-in) をご参照ください。
-:::
-## HttpOnly Cookie によるトークン管理
-取得したトークンは、**HttpOnly Cookie** に保存します。ローカルストレージに保存する方法と比較して、XSS（クロスサイトスクリプティング）攻撃によるトークン窃取のリスクを低減できます。
-```go
-// トークンを HttpOnly Cookie にセットする関数
-func setTokenCookies(c echo.Context, tokens Tokens) {
-    // アクセストークン
-    c.SetCookie(&http.Cookie{
-        Name:     "access_token",
-        Value:    tokens.AccessToken,
-        Path:     "/",
-        HttpOnly: true,
-        Secure:   true, // HTTPS 環境では必ず true
-        SameSite: http.SameSiteStrictMode,
-        MaxAge:   3600, // 1時間
-    })
-    // リフレッシュトークン
-    c.SetCookie(&http.Cookie{
-        Name:     "refresh_token",
-        Value:    tokens.RefreshToken,
-        Path:     "/",
-        HttpOnly: true,
-        Secure:   true,
-        SameSite: http.SameSiteStrictMode,
-        MaxAge:   86400 * 30, // 30日
-    })
-    // ID トークン
-    c.SetCookie(&http.Cookie{
-        Name:     "id_token",
-        Value:    tokens.IDToken,
-        Path:     "/",
-        HttpOnly: true,
-        Secure:   true,
-        SameSite: http.SameSiteStrictMode,
-        MaxAge:   3600, // 1時間
-    })
-}
-```
-### Cookie 属性の設定ポイント
-| 属性 | 設定値 | 説明 |
-|---|---|---|
-| `HttpOnly` | `true` | JavaScript からのアクセスを禁止し、XSS 攻撃からトークンを保護 |
-| `Secure` | `true` | HTTPS 接続時のみ Cookie を送信（本番環境では必須） |
-| `SameSite` | `Strict` | クロスサイトリクエストでの Cookie 送信を防止 |
-| `Path` | `/` | アプリケーション全体で Cookie を利用可能に |
-:::info 開発環境での注意
-ローカル開発環境（`http://localhost`）では、`Secure` 属性を `false` に設定する必要がある場合があります。環境変数で切り替えられるようにしておくことを推奨します。
-:::
+サンプルアプリケーションのトークン、端末情報、リクエストの管理方法を説明します。
+ログイン処理は [認証 API を利用した基本実装](/docs/part-6/implementation-guide/auth/basic-sign-in) を参照してください。
+## トークンの保存と更新
+サンプルは ID トークン、アクセストークン、リフレッシュトークンを HttpOnly Cookie に保存します。
+HttpOnly 属性により、JavaScript から Cookie の値を読み取ることはできません。
+Cookie は `SameSite=Strict`、`Path=/` で設定します。
+`APP_ENV=local` 以外では `Secure` 属性を付けるため、HTTPS で通信してください。
+ID トークンとアクセストークンの Cookie の保存期間は 1 時間です。
+リフレッシュトークンの Cookie の保存期間は SaaSus Platform の設定値から取得し、最大 400 日に制限します。
+ブラウザが Cookie を早く削除する場合もあり、Cookie の保存期間とトークンの有効期間は別です。
+更新時にリフレッシュトークンの Cookie の期限は延長しません。
+対象 API は `GetUserInfo` で ID トークンを確認します。
+401 が返った場合、フロントエンドはリフレッシュトークンによる更新を一度試します。
+ログアウト時は `RevokeToken` でリフレッシュトークンを無効化し、成功後に Cookie を削除します。
+端末記憶を利用した場合、トークン更新時に端末キーが必要になるため、アクセストークンに端末キーが含まれていれば、リフレッシュトークンとともに保存します。
+サンプルでは、SaaSus Platform の提供ログイン画面と同じ形式で2つの値を連結して保存しています。
 ## CSRF 対策
-HttpOnly Cookie を使用する場合、CSRF（クロスサイトリクエストフォージェリ）対策が必要です。本サンプルでは、以下の対策を組み合わせて実装しています：
-1. **SameSite Cookie 属性**: `SameSite=Strict` を設定し、クロスサイトからの Cookie 送信を防止
-2. **CSRF トークン**: サーバー側で生成した CSRF トークンをフロントエンドに渡し、リクエスト時にヘッダーに含めて検証
+Cookie を使う場合、ブラウザが自動的に Cookie を送信するため、CSRF 対策が必要です。
+サンプルは `SameSite=Strict` に加え、POST リクエストの `Origin` と JSON の `Content-Type` を共通のミドルウェアで確認します。
+CSRF トークンは使用していません。
+ローカル開発では `http://localhost:3000` を許可します。
+ローカル以外の環境では、フロントエンドのオリジンを `APP_ORIGIN` に設定してください。
+設定しない場合、バックエンドは起動しません。
+実際のアプリケーションでは、構成に合わせて CSRF トークンの利用など、追加の対策を検討してください。
+たとえば、Go の Echo で CSRF ミドルウェアを設定する例は次のとおりです。
+この例はサンプルには含まれていません。
 ```go
 // CSRF ミドルウェアの設定例
 e.Use(middleware.CSRFWithConfig(middleware.CSRFConfig{
@@ -6772,6 +6436,13 @@ e.Use(middleware.CSRFWithConfig(middleware.CSRFConfig{
     CookiePath:  "/",
 }))
 ```
+この設定だけでなく、フロントエンドへのトークンの受け渡しと、状態を変更するリクエストのヘッダーへの設定も必要です。
+Cookie の属性やトークンの扱いは、アプリケーションの構成に合わせて検討してください。
+## 端末情報
+サンプルは端末キー、端末グループキー、端末認証用パスワードをブラウザの `localStorage` に保存します。
+通常のパスワードとは別に生成した端末認証用パスワードからブラウザで署名を生成し、パスワード自体は送信しません。
+端末情報を保存する `localStorage` は同一オリジンの JavaScript から読み取れるため、XSS が発生した場合、端末認証用パスワードも読み取られるおそれがあります。
+保存先や有効期間は、アプリケーションの構成に合わせて検討してください。
 ````
 
 ---
