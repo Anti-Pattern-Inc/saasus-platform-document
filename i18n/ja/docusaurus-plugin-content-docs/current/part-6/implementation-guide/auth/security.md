@@ -4,76 +4,46 @@ slug: "security"
 excerpt: "認証APIで取得したトークンの安全な管理とCSRF対策の実装"
 hidden: false
 createdAt: "Tue Mar 03 2026 00:00:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Mon Apr 13 2026 00:00:00 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Tue Dec 01 2026 08:51:50 GMT+0000 (Coordinated Universal Time)"
 ---
 
-認証APIで取得したトークンを安全に管理するためのセキュリティ実装について解説します。
+サンプルアプリケーションのトークン、端末情報、リクエストの管理方法を説明します。  
+ログイン処理は [認証 API を利用した基本実装](/docs/part-6/implementation-guide/auth/basic-sign-in) を参照してください。
 
-:::info
-認証APIの全体像については [認証API実装ガイド](/docs/part-6/implementation-guide/auth/overview) を、ログイン処理の実装については [認証APIを利用した基本実装](/docs/part-6/implementation-guide/auth/basic-sign-in) をご参照ください。
-:::
+## トークンの保存と更新
 
-## HttpOnly Cookie によるトークン管理
+サンプルは ID トークン、アクセストークン、リフレッシュトークンを HttpOnly Cookie に保存します。  
+HttpOnly 属性により、JavaScript から Cookie の値を読み取ることはできません。
 
-取得したトークンは、**HttpOnly Cookie** に保存します。ローカルストレージに保存する方法と比較して、XSS（クロスサイトスクリプティング）攻撃によるトークン窃取のリスクを低減できます。
+Cookie は `SameSite=Strict`、`Path=/` で設定します。  
+`APP_ENV=local` 以外では `Secure` 属性を付けるため、HTTPS で通信してください。
 
-```go
-// トークンを HttpOnly Cookie にセットする関数
-func setTokenCookies(c echo.Context, tokens Tokens) {
-    // アクセストークン
-    c.SetCookie(&http.Cookie{
-        Name:     "access_token",
-        Value:    tokens.AccessToken,
-        Path:     "/",
-        HttpOnly: true,
-        Secure:   true, // HTTPS 環境では必ず true
-        SameSite: http.SameSiteStrictMode,
-        MaxAge:   3600, // 1時間
-    })
+ID トークンとアクセストークンの Cookie の保存期間は 1 時間です。  
+リフレッシュトークンの Cookie の保存期間は SaaSus Platform の設定値から取得し、最大 400 日に制限します。  
+ブラウザが Cookie を早く削除する場合もあり、Cookie の保存期間とトークンの有効期間は別です。  
+更新時にリフレッシュトークンの Cookie の期限は延長しません。
 
-    // リフレッシュトークン
-    c.SetCookie(&http.Cookie{
-        Name:     "refresh_token",
-        Value:    tokens.RefreshToken,
-        Path:     "/",
-        HttpOnly: true,
-        Secure:   true,
-        SameSite: http.SameSiteStrictMode,
-        MaxAge:   86400 * 30, // 30日
-    })
+対象 API は `GetUserInfo` で ID トークンを確認します。  
+401 が返った場合、フロントエンドはリフレッシュトークンによる更新を一度試します。  
+ログアウト時は `RevokeToken` でリフレッシュトークンを無効化し、成功後に Cookie を削除します。
 
-    // ID トークン
-    c.SetCookie(&http.Cookie{
-        Name:     "id_token",
-        Value:    tokens.IDToken,
-        Path:     "/",
-        HttpOnly: true,
-        Secure:   true,
-        SameSite: http.SameSiteStrictMode,
-        MaxAge:   3600, // 1時間
-    })
-}
-```
-
-### Cookie 属性の設定ポイント
-
-| 属性 | 設定値 | 説明 |
-|---|---|---|
-| `HttpOnly` | `true` | JavaScript からのアクセスを禁止し、XSS 攻撃からトークンを保護 |
-| `Secure` | `true` | HTTPS 接続時のみ Cookie を送信（本番環境では必須） |
-| `SameSite` | `Strict` | クロスサイトリクエストでの Cookie 送信を防止 |
-| `Path` | `/` | アプリケーション全体で Cookie を利用可能に |
-
-:::info 開発環境での注意
-ローカル開発環境（`http://localhost`）では、`Secure` 属性を `false` に設定する必要がある場合があります。環境変数で切り替えられるようにしておくことを推奨します。
-:::
+端末記憶を利用した場合、トークン更新時に端末キーが必要になるため、アクセストークンに端末キーが含まれていれば、リフレッシュトークンとともに保存します。  
+サンプルでは、SaaSus Platform の提供ログイン画面と同じ形式で2つの値を連結して保存しています。
 
 ## CSRF 対策
 
-HttpOnly Cookie を使用する場合、CSRF（クロスサイトリクエストフォージェリ）対策が必要です。本サンプルでは、以下の対策を組み合わせて実装しています：
+Cookie を使う場合、ブラウザが自動的に Cookie を送信するため、CSRF 対策が必要です。  
+サンプルは `SameSite=Strict` に加え、POST リクエストの `Origin` と JSON の `Content-Type` を共通のミドルウェアで確認します。  
+CSRF トークンは使用していません。
 
-1. **SameSite Cookie 属性**: `SameSite=Strict` を設定し、クロスサイトからの Cookie 送信を防止
-2. **CSRF トークン**: サーバー側で生成した CSRF トークンをフロントエンドに渡し、リクエスト時にヘッダーに含めて検証
+ローカル開発では `http://localhost:3000` を許可します。  
+ローカル以外の環境では、フロントエンドのオリジンを `APP_ORIGIN` に設定してください。  
+設定しない場合、バックエンドは起動しません。
+
+実際のアプリケーションでは、構成に合わせて CSRF トークンの利用など、追加の対策を検討してください。
+
+たとえば、Go の Echo で CSRF ミドルウェアを設定する例は次のとおりです。
+この例はサンプルには含まれていません。
 
 ```go
 // CSRF ミドルウェアの設定例
@@ -82,3 +52,14 @@ e.Use(middleware.CSRFWithConfig(middleware.CSRFConfig{
     CookiePath:  "/",
 }))
 ```
+
+この設定だけでなく、フロントエンドへのトークンの受け渡しと、状態を変更するリクエストのヘッダーへの設定も必要です。  
+Cookie の属性やトークンの扱いは、アプリケーションの構成に合わせて検討してください。
+
+## 端末情報
+
+サンプルは端末キー、端末グループキー、端末認証用パスワードをブラウザの `localStorage` に保存します。  
+通常のパスワードとは別に生成した端末認証用パスワードからブラウザで署名を生成し、パスワード自体は送信しません。
+
+端末情報を保存する `localStorage` は同一オリジンの JavaScript から読み取れるため、XSS が発生した場合、端末認証用パスワードも読み取られるおそれがあります。  
+保存先や有効期間は、アプリケーションの構成に合わせて検討してください。
