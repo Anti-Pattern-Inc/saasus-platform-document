@@ -1500,6 +1500,36 @@ Custom sign-in pages also require API integration for verification code validati
 
 </FeatureTable>
 
+### Registering an authenticator app
+
+When registering an authenticator app for the first time, verify the code after displaying the QR code, then enable MFA.
+You cannot enable authenticator app MFA before an authenticator app has been registered.
+
+Both secret generation and registration code verification require the specified user ID to match the user associated with the access token.
+The API rejects the request if they do not match.
+
+### Reauthentication and MFA status
+
+The MFA settings API returns the enabled or disabled status and the configured authentication method.
+It does not return the time of the most recent MFA authentication or the method used for that authentication.
+There is no dedicated feature for requiring a signed-in user to reauthenticate with their registered TOTP.
+Registration code verification cannot be used for this reauthentication.
+
+### Errors and attempt limits
+
+There is no published specification for an application to distinguish an incorrect code, an expired access token, and an attempt limit during authenticator app registration.
+The attempt limit and reset conditions for registration are also not published.
+
+### Administrator MFA removal
+
+If a user loses the device used for their authenticator app, an administrator can remove MFA from the [user management screen in the SaaS operation console](/docs/part-5/user-management/user-crud#edit).
+This disables MFA but does not delete the authenticator app registration itself.
+
+The operation console does not provide an MFA removal history showing the time, operator, and affected user.
+There is also no administrator feature to invalidate all existing sessions for a specified user.
+An API is available to invalidate an individual refresh token.
+The operation console roles required for MFA removal and a method for verifying the user's identity are not defined in the published specifications.
+
 ### Using email MFA
 
 Verification codes sent by email are valid for three minutes. This duration cannot be changed.  
@@ -1513,6 +1543,9 @@ See [User Management (Legacy UI): Search, Create, Edit, Add to Tenant](/docs/par
 
 Remember trusted devices so users can skip MFA code entry on subsequent sign-ins.  
 In the SaaS Development Console, choose “Always remember,” “User opt-in” (remember only when the user chooses to), or “Do not remember.”
+
+In the SaaS Operation Console, administrators can disable MFA for a user. However, there is no dedicated feature to remove the remembered status of a specified user's trusted devices.
+An API is available to change a device's status using the user's own access token and device key.
 
 <FeatureTable>
 
@@ -7065,7 +7098,9 @@ You can choose whether users can register themselves from the login screen.
 
 :::info
 This feature is only valid when **multi-factor authentication (MFA)** is implemented in your SaaS application.  
-For details on API usage and implementation examples, see [Metering API Implementation Samples](/docs/part-6/implementation-guide/sample-application/multi-factor-authentication).
+For MFA behavior and limitations, see [Multi-Factor Authentication (MFA)](/docs/part-3/saasus-platform-features/authentication#multi-factor-authentication-mfa).
+
+For details on API usage and implementation examples, see [Implementing Multi-Factor Authentication](/docs/part-6/implementation-guide/sample-application/multi-factor-authentication).
 :::
 
 You can configure whether to remember a user’s trusted device.  
@@ -8653,6 +8688,9 @@ Clicking the edit icon opens a window where user information can be modified.
 - Password reset (invalidates the current password and sets a new one)
 - Unlink MFA (the button is shown at the bottom only for users who have MFA configured)
 
+Removing MFA disables MFA but does not delete the authenticator app registration itself.
+For device loss and related limitations, see [Administrator MFA removal](/docs/part-3/saasus-platform-features/authentication#administrator-mfa-removal).
+
 ![Edit screen](/img/part-5/user-management/user-crud/user-edit.png)
 
 ### Delete
@@ -8760,6 +8798,9 @@ The side drawer allows the following operations:
 
 - Password reset
 - MFA removal
+
+Removing MFA disables MFA but does not delete the authenticator app registration itself.
+For device loss and related limitations, see [Administrator MFA removal](/docs/part-3/saasus-platform-features/authentication#administrator-mfa-removal).
 
 <!-- Target: The tenant user edit drawer showing the basic information section, user attributes section, and environment/roles section. -->
 ![Edit Drawer](/img/part-5/user-management/user-management-new-ui/edit-drawer.png)
@@ -12287,6 +12328,8 @@ To use email authentication, you must complete domain name settings and email se
 See [Domain, Email Sending Domain Authentication, and Redirect Settings](/docs/part-4/application-settings/domain-and-redirect-settings) for details.
 :::
 
+
+For MFA behavior and limitations, see [Multi-Factor Authentication (MFA)](/docs/part-3/saasus-platform-features/authentication#multi-factor-authentication-mfa).
 
 ## Frontend Implementation
 

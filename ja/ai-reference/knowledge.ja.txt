@@ -3,7 +3,7 @@
 - Locale: `ja`
 - Docs source: `i18n/ja/docusaurus-plugin-content-docs/current`
 - API source: `api`
-- Generated: `2026-12-01 17:51:50 +0900`
+- Generated: `2026-12-02 18:21:27 +0900`
 
 ---
 ## changelog/20221224.md
@@ -1161,6 +1161,26 @@ Googleログインは通常のログイン画面から、SAMLログインはテ�
 | 認証アプリ・メール方式の設定、有効化・無効化 | 認証アプリまたはメールによるMFAを設定し、有効・無効を切り替えます。ログインID認証のユーザーはメール方式を利用できません。MFAを設定した後は、ログイン画面で認証コードを入力できます。<br />参考：[多要素認証の実装](/ja/docs/part-6/implementation-guide/sample-application/multi-factor-authentication) | [UpdateUserMfaPreference](/ja/docs/reference/auth-api#tag/saasUser/operation/UpdateUserMfaPreference) |
 | 管理者によるMFA解除 | 管理者がSaaS 運用コンソールで解除できます。<br />参考：[（旧画面）ユーザーの検索・作成・編集・テナント追加](/ja/docs/part-5/user-management/user-crud) | [UpdateUserMfaPreference](/ja/docs/reference/auth-api#tag/saasUser/operation/UpdateUserMfaPreference) |
 </FeatureTable>
+### 認証アプリの登録
+認証アプリを初めて登録する場合、QRコードの表示後に認証コードの検証を完了してからMFAを有効にします。
+認証アプリが未登録の状態では、認証アプリ方式のMFAを有効にできません。
+シークレットの生成と登録時のコード検証では、指定したユーザーIDとアクセストークンのユーザーが一致する必要があります。
+一致しない場合、APIはリクエストを拒否します。
+### 再認証とMFAの状態
+MFA設定の取得では、有効・無効の状態と設定された認証方式を確認できます。
+直近のMFA認証時刻や、その認証で使用した方式は取得できません。
+ログイン済みのユーザーに登録済みのTOTPで再認証を求める専用機能はありません。
+登録時のコード検証は、この再認証には使用できません。
+### エラーと試行制限
+認証アプリの登録時に発生する、認証コードの誤り、アクセストークンの期限切れ、試行制限をアプリケーションがそれぞれ判別するための公開仕様はありません。
+登録時の試行制限と解除条件も公開していません。
+### 管理者によるMFA解除
+認証アプリを使用する端末を紛失した場合、管理者は[SaaS運用コンソールのユーザー管理画面](/docs/part-5/user-management/user-crud#編集)からMFAを解除できます。
+解除はMFAの無効化であり、認証アプリの登録自体は削除されません。
+運用コンソールには、MFA解除の日時、操作した担当者、対象ユーザーを確認できる操作履歴はありません。
+また、管理者がユーザーを指定して既存セッションを一括失効させる機能はありません。
+個別のリフレッシュトークンを指定して無効化するAPIは利用できます。
+MFA解除に必要な運用コンソールのロールと本人確認方法は、公開仕様として定めていません。
 ### メール方式のMFAを利用する場合
 メールで送信される認証コードの有効時間は3分で、変更できません。
 有効時間内にコードを入力してログインを完了する必要があります。
@@ -1170,6 +1190,8 @@ Googleログインは通常のログイン画面から、SAMLログインはテ�
 ## デバイス認証
 利用者のデバイスを記憶し、次回以降のログインでMFAの認証コード入力を省略するための機能です。
 SaaS 開発コンソールで「常に記憶する」「ユーザーオプトイン」（利用者が選んだ場合だけ記憶する）「記憶しない」から選択します。
+運用コンソールでは、管理者がユーザーのMFA設定を解除できます。一方、ユーザーを指定して信頼済みデバイスの記憶状態を解除する専用の機能はありません。
+ユーザー本人のアクセストークンとデバイスキーを使ってデバイスの状態を変更するAPIは利用できます。
 <FeatureTable>
 | 機能 | 詳細 | 関連API |
 | --- | --- | --- |
@@ -4987,6 +5009,7 @@ Googleログインを有効にするには、事前に Google Cloud Console で�
 ## 信頼済みデバイスの記憶
 :::info
 この機能は、SaaSアプリケーションに**多要素認証（MFA）機能を実装している場合**にのみ有効です。
+MFAの仕様と制約は[多要素認証（MFA）](/docs/part-3/saasus-platform-features/authentication#多要素認証mfa)を参照してください。
 具体的なAPIの使い方や実装例は、[多要素認証の実装](/ja/docs/part-6/implementation-guide/sample-application/multi-factor-authentication) を参照してください。
 :::
 ユーザーの信頼済みデバイスを記憶するかどうかを設定します。
@@ -6087,6 +6110,8 @@ OFF の場合、ログインIDのユーザーを作成してもログイン画�
 **実行可能な操作：**
 - パスワードリセット（現在のパスワードを無効化し、新しいパスワードを設定）
 - MFA解除（MFAを設定しているユーザーのみ、画面最下部にボタンが表示されます）
+MFA解除はMFAを無効にしますが、認証アプリの登録自体は削除しません。
+端末紛失時の対応と制約は[管理者によるMFA解除](/docs/part-3/saasus-platform-features/authentication#管理者によるmfa解除)を参照してください。
 ![編集画面](/ja/img/part-5/user-management/user-crud/user-edit.png)
 ### 削除
 削除アイコンをクリックすると、**削除用のウィンドウ**が表示され、削除方法を選択できます。
@@ -6157,6 +6182,8 @@ OFF の場合、ログインIDのユーザーを作成してもログイン画�
 **実行可能な操作：**
 - パスワードリセット
 - MFA解除
+MFA解除はMFAを無効にしますが、認証アプリの登録自体は削除しません。
+端末紛失時の対応と制約は[管理者によるMFA解除](/docs/part-3/saasus-platform-features/authentication#管理者によるmfa解除)を参照してください。
 ![ユーザー編集ドロワー](/ja/img/part-5/user-management/user-management-new-ui/edit-drawer.png)
 ### ユーザーの削除
 一覧の各行にある削除アイコンをクリックすると、確認ダイアログが表示されます。
@@ -9021,6 +9048,7 @@ MFA機能では以下の操作を提供します。
 メール認証を利用するには、SaaSus Platform でドメイン名の設定とメール送信ドメイン認証（DKIM）が完了している必要があります。
 設定方法は [ドメイン・メール送信ドメイン認証・遷移先の設定](/docs/part-4/application-settings/domain-and-redirect-settings) を参照してください。
 :::
+MFAの仕様と制約は、[多要素認証（MFA）](/docs/part-3/saasus-platform-features/authentication#多要素認証mfa)を参照してください。
 ## フロントエンド実装
 ### 認証方式選択のUIフロー
 フロントエンドでは、ステートマシンによりMFA設定ダイアログの表示を管理しています。
