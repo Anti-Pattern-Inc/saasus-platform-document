@@ -4,7 +4,7 @@ slug: "saasususerinvitation"
 excerpt: ""
 hidden: false
 createdAt: "Thu Dec 28 2023 04:34:39 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Thu Dec 03 2026 08:18:43 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Thu Dec 03 2026 08:59:31 GMT+0000 (Coordinated Universal Time)"
 ---
 
 If you are developing and operating SaaS with multiple people, it is advisable not to share a single SaaSus Platform account. Instead, use the user invitation feature to grant appropriate permissions and manage the account.
@@ -22,7 +22,7 @@ If you are developing and operating SaaS with multiple people, it is advisable n
 
    ![saasususerinvitation-3](/img/part-4/account-settings/saasususerinvitation/saasususerinvitation-3.png)
 
-   You can select multiple permissions. Permissions are set individually for each environment.
+   You can select multiple permissions. You must set permissions individually for each environment.
 5. Once the invitation is successful, an email with a URL will be sent to the entered email address. The user will be added by clicking on the URL and registering as a member.
 
 ## To Check the Status of Invitations and Cancel
