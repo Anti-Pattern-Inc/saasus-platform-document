@@ -4,7 +4,7 @@ slug: "authentication"
 excerpt: "Sign-in, external identity providers, MFA, device authentication, and token management."
 hidden: true
 createdAt: "Wed Oct 21 2026 00:58:29 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Tue Oct 27 2026 03:09:05 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Nov 30 2026 09:35:15 GMT+0000 (Coordinated Universal Time)"
 ---
 
 import FeatureTable, {FeatureAnchor} from '@site/src/components/FeatureTable';
@@ -78,6 +78,36 @@ Custom sign-in pages also require API integration for verification code validati
 
 </FeatureTable>
 
+### Registering an authenticator app
+
+When registering an authenticator app for the first time, verify the code after displaying the QR code, then enable MFA.
+You cannot enable authenticator app MFA before an authenticator app has been registered.
+
+Both secret generation and registration code verification require the specified user ID to match the user associated with the access token.
+The API rejects the request if they do not match.
+
+### Reauthentication and MFA status
+
+The MFA settings API returns the enabled or disabled status and the configured authentication method.
+It does not return the time of the most recent MFA authentication or the method used for that authentication.
+There is no dedicated feature for requiring a signed-in user to reauthenticate with their registered TOTP.
+Registration code verification cannot be used for this reauthentication.
+
+### Errors and attempt limits
+
+There is no published specification for an application to distinguish an incorrect code, an expired access token, and an attempt limit during authenticator app registration.
+The attempt limit and reset conditions for registration are also not published.
+
+### Administrator MFA removal
+
+If a user loses the device used for their authenticator app, an administrator can remove MFA from the [user management screen in the SaaS operation console](/docs/part-5/user-management/user-crud#edit).
+This disables MFA but does not delete the authenticator app registration itself.
+
+The operation console does not provide an MFA removal history showing the time, operator, and affected user.
+There is also no administrator feature to invalidate all existing sessions for a specified user.
+An API is available to invalidate an individual refresh token.
+The operation console roles required for MFA removal and a method for verifying the user's identity are not defined in the published specifications.
+
 ### Using email MFA
 
 Verification codes sent by email are valid for three minutes. This duration cannot be changed.  
@@ -91,6 +121,9 @@ See [User Management (Legacy UI): Search, Create, Edit, Add to Tenant](/docs/par
 
 Remember trusted devices so users can skip MFA code entry on subsequent sign-ins.  
 In the SaaS Development Console, choose “Always remember,” “User opt-in” (remember only when the user chooses to), or “Do not remember.”
+
+In the SaaS Operation Console, administrators can disable MFA for a user. However, there is no dedicated feature to remove the remembered status of a specified user's trusted devices.
+An API is available to change a device's status using the user's own access token and device key.
 
 <FeatureTable>
 
