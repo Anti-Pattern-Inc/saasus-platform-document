@@ -4,7 +4,7 @@ slug: "saasususerinvitation"
 excerpt: ""
 hidden: false
 createdAt: "Thu Dec 28 2023 04:34:39 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Thu Dec 03 2026 08:05:31 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Thu Dec 03 2026 08:18:43 GMT+0000 (Coordinated Universal Time)"
 ---
 
 SaaSの開発・運用を複数人で行う場合は一つのSaaSus Platformアカウントを共有せず、ユーザー招待機能を使用し適切な権限を与えてアカウントを管理しましょう。
@@ -22,8 +22,7 @@ SaaSの開発・運用を複数人で行う場合は一つのSaaSus Platformア�
 
    ![saasususerinvitation-3](/ja/img/part-4/account-settings/saasususerinvitation/saasususerinvitation-3.png)
 
-   権限は複数選択可能です
-   権限は環境ごとに設定します。
+   権限は複数選択可能です。また、環境ごとに個別に設定します。
 5. 招待が完了すると入力されたメールアドレス宛にURLが記載されたメールが送信されますので、URLをクリックし会員登録することでユーザーが追加されます
 
 ## 招待状況の確認・キャンセル
