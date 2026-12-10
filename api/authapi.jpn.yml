@@ -1893,6 +1893,12 @@ paths:
       responses:
         "200":
           description: OK
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "500":
           description: Internal Server Error
           content:
@@ -2937,6 +2943,28 @@ components:
           type: boolean
           example: false
           description: DNSレコードの検証結果
+        domain_setup_status:
+          type: string
+          enum:
+            - pending
+            - action_required
+            - completed
+          x-enum-varnames:
+            - DomainSetupPending
+            - DomainSetupActionRequired
+            - DomainSetupCompleted
+          description: ドメイン設定の状態。pending は確認待ち、action_required は利用者の対応が必要、completed
+            は設定受付完了を表します。
+        domain_setup_reason_code:
+          type: string
+          enum:
+            - CNAME_ALREADY_EXISTS
+            - CERTIFICATE_VALIDATION_TIMED_OUT
+            - CERTIFICATE_CAA_ERROR
+            - CERTIFICATE_PENDING_VALIDATION
+            - CLOUDFRONT_DNS_NOT_CONFIGURED
+          description: ドメイン設定が未完了の理由。既知の理由がなければ省略されます。DNS の反映待ちを含みます。証明書申請の失敗・検証期限切れでは DNS
+            修正後にドメイン設定の再保存が必要です。
         certificate_dns_record:
           $ref: "#/components/schemas/DnsRecord"
           description: 代替ドメイン名
@@ -3889,6 +3917,16 @@ components:
           type: string
           example: The verification code to your new account is {####}
           description: メッセージ
+        html_message:
+          type: string
+          example: <p>You have been invited to join {tenant_name}.</p><p><a
+            href="{invitation_url}">Accept the invitation</a></p>
+          description: >
+            HTML のメッセージ
+
+            テナントへのユーザー招待メール（invite_tenant_user）でのみ設定できます。
+
+            設定した場合、メッセージと HTML のメッセージの両方を含むメールが送信されます。HTML のメッセージを設定する場合はメッセージも必須です。
       required:
         - subject
         - message
@@ -4012,9 +4050,26 @@ components:
       required:
         - metadata_url
         - email_attribute
-    SignInSettings:
+    PkceSettings:
+      title: PKCE設定
+      description: ホスト型ログイン画面のPKCE設定
       type: object
       properties:
+        pkce_required:
+          type: boolean
+          description: ホスト型ログインの入口でPKCEを必須にするかどうか。PKCE設定を更新する場合は指定必須。未設定環境の取得時の既定値はfalse。
+        pkce_start_url:
+          type: string
+          description: アプリがPKCEを開始するHTTP(S) URL。PKCE設定を更新する場合は指定必須。空文字の場合はcallback_urlを使用する。
+      required:
+        - pkce_required
+        - pkce_start_url
+    SignInSettings:
+      title: 認証設定
+      type: object
+      properties:
+        pkce_settings:
+          $ref: "#/components/schemas/PkceSettings"
         password_policy:
           $ref: "#/components/schemas/PasswordPolicy"
         device_configuration:
@@ -4032,6 +4087,7 @@ components:
         refresh_token_validity:
           $ref: "#/components/schemas/RefreshTokenValidity"
       required:
+        - pkce_settings
         - password_policy
         - device_configuration
         - mfa_configuration
@@ -4157,6 +4213,8 @@ components:
       type: object
       description: リフレッシュトークンの有効期間を更新する場合は、refresh_token_validity の value と unit を指定してください。
       properties:
+        pkce_settings:
+          $ref: "#/components/schemas/PkceSettings"
         password_policy:
           $ref: "#/components/schemas/PasswordPolicy"
         device_configuration:

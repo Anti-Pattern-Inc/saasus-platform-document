@@ -304,6 +304,12 @@ paths:
               schema:
                 title: 作成された料金プラン
                 $ref: "#/components/schemas/PricingPlan"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "500":
           description: Internal Server Error
           content:
@@ -375,6 +381,12 @@ paths:
       responses:
         "200":
           description: OK
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "500":
           description: Internal Server Error
           content:
@@ -1122,6 +1134,7 @@ components:
               enum:
                 - tiered_usage
             upper_count:
+              deprecated: true
               type: integer
               x-go-type: uint64
               example: 100
@@ -1147,6 +1160,7 @@ components:
               enum:
                 - tiered
             upper_count:
+              deprecated: true
               type: integer
               x-go-type: uint64
               example: 100
@@ -1172,6 +1186,7 @@ components:
               enum:
                 - usage
             upper_count:
+              deprecated: true
               type: integer
               x-go-type: uint64
               example: 100
@@ -1468,6 +1483,22 @@ components:
                 unit_amount: 10000
                 recurring_interval: month
                 used: false
+    MeteringUnitLimit:
+      title: 計測ユニットの利用上限
+      type: object
+      properties:
+        metering_unit_name:
+          type: string
+          minLength: 1
+          description: 登録済みの計測ユニット名
+        upper_count:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 計測ユニットの利用上限値
+      required:
+        - metering_unit_name
+        - upper_count
     PricingPlanProps:
       title: 料金プラン基本情報
       type: object
@@ -1489,11 +1520,17 @@ components:
               type: boolean
               example: false
               description: 料金プランの使用済み設定
+            metering_unit_limits:
+              type: array
+              description: 設定済みの利用上限の一覧です。上限が未設定の場合は空配列を返します。
+              items:
+                $ref: "#/components/schemas/MeteringUnitLimit"
           required:
             - name
             - display_name
             - description
             - used
+            - metering_unit_limits
         - $ref: "#/components/schemas/PricingMenus"
     CreatePricingPlanParam:
       $ref: "#/components/schemas/SavePricingPlanParam"
@@ -1520,6 +1557,12 @@ components:
           items:
             $ref: "#/components/schemas/Uuid"
           description: メニューID（料金プランに追加するメニューID）
+        metering_unit_limits:
+          type: array
+          maxItems: 99
+          description: 請求とは独立した利用上限の一覧です。更新時に省略すると現在の設定を維持し、空配列を指定するとすべて解除します。値を指定すると一覧全体を置き換えます。
+          items:
+            $ref: "#/components/schemas/MeteringUnitLimit"
       required:
         - name
         - display_name
