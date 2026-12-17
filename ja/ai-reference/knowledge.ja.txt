@@ -3,7 +3,7 @@
 - Locale: `ja`
 - Docs source: `i18n/ja/docusaurus-plugin-content-docs/current`
 - API source: `api`
-- Generated: `2026-12-02 18:21:27 +0900`
+- Generated: `2026-12-17 19:59:20 +0900`
 
 ---
 ## changelog/20221224.md
@@ -3818,6 +3818,7 @@ user2-3@example.com,テナント2,dev,一般ユーザ
 # SaaSus API MCP Server 設定ガイド
 ## 概要
 SaaSus API MCP Serverは、Model Context Protocol (MCP) サーバーとして動作し、SaaSus APIをClaude DesktopやCursorなどのMCP互換クライアントから利用できるようにします。
+MCP Server と併用できる AI コーディングエージェント向けのスキルについては、[SaaSus Platform Skills](../../part-6/developer-sdk-api-overview.md#saasus-platform-skills)を参照してください。
 :::caution
 MCP クライアントの送信上限と日次上限はプランごとに異なります。
 Free プランでは、大きなリクエストが拒否されることがあります。
@@ -6266,6 +6267,9 @@ SDK 例は [ユーザー情報取得 API 実装例](/ja/docs/part-6/implementati
 | Java | [Java SDK GitHub](https://github.com/saasus-platform/saasus-sdk-java) |
 | PHP | [PHP SDK GitHub](https://github.com/saasus-platform/saasus-sdk-php) |
 | C# | [C# SDK GitHub](https://github.com/saasus-platform/saasus-sdk-csharp) |
+## 5. SaaSus Platform Skills {#saasus-platform-skills}
+SaaSus Platform Skills は、SaaSus Platform を使った認証、テナントごとの業務機能、ユーザー管理の実装を支援する AI コーディングエージェント向けのスキル集です。
+スキルの一覧と導入手順は、[SaaSus Platform Skills の README](https://github.com/saasus-platform/saasus-skills#readme)を参照してください。
 ````
 
 ---
@@ -16736,6 +16740,12 @@ paths:
       responses:
         "200":
           description: OK
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "500":
           description: Internal Server Error
           content:
@@ -17777,6 +17787,28 @@ components:
           type: boolean
           example: false
           description: DNSレコードの検証結果
+        domain_setup_status:
+          type: string
+          enum:
+            - pending
+            - action_required
+            - completed
+          x-enum-varnames:
+            - DomainSetupPending
+            - DomainSetupActionRequired
+            - DomainSetupCompleted
+          description: ドメイン設定の状態。pending は確認待ち、action_required は利用者の対応が必要、completed
+            は設定受付完了を表します。
+        domain_setup_reason_code:
+          type: string
+          enum:
+            - CNAME_ALREADY_EXISTS
+            - CERTIFICATE_VALIDATION_TIMED_OUT
+            - CERTIFICATE_CAA_ERROR
+            - CERTIFICATE_PENDING_VALIDATION
+            - CLOUDFRONT_DNS_NOT_CONFIGURED
+          description: ドメイン設定が未完了の理由。既知の理由がなければ省略されます。DNS の反映待ちを含みます。証明書申請の失敗・検証期限切れでは DNS
+            修正後にドメイン設定の再保存が必要です。
         certificate_dns_record:
           $ref: "#/components/schemas/DnsRecord"
           description: 代替ドメイン名
@@ -18727,6 +18759,14 @@ components:
           type: string
           example: The verification code to your new account is {####}
           description: メッセージ
+        html_message:
+          type: string
+          example: <p>You have been invited to join {tenant_name}.</p><p><a
+            href="{invitation_url}">Accept the invitation</a></p>
+          description: >
+            HTML のメッセージ
+            テナントへのユーザー招待メール（invite_tenant_user）でのみ設定できます。
+            設定した場合、メッセージと HTML のメッセージの両方を含むメールが送信されます。HTML のメッセージを設定する場合はメッセージも必須です。
       required:
         - subject
         - message
@@ -18850,9 +18890,26 @@ components:
       required:
         - metadata_url
         - email_attribute
-    SignInSettings:
+    PkceSettings:
+      title: PKCE設定
+      description: ホスト型ログイン画面のPKCE設定
       type: object
       properties:
+        pkce_required:
+          type: boolean
+          description: ホスト型ログインの入口でPKCEを必須にするかどうか。PKCE設定を更新する場合は指定必須。未設定環境の取得時の既定値はfalse。
+        pkce_start_url:
+          type: string
+          description: アプリがPKCEを開始するHTTP(S) URL。PKCE設定を更新する場合は指定必須。空文字の場合はcallback_urlを使用する。
+      required:
+        - pkce_required
+        - pkce_start_url
+    SignInSettings:
+      title: 認証設定
+      type: object
+      properties:
+        pkce_settings:
+          $ref: "#/components/schemas/PkceSettings"
         password_policy:
           $ref: "#/components/schemas/PasswordPolicy"
         device_configuration:
@@ -18870,6 +18927,7 @@ components:
         refresh_token_validity:
           $ref: "#/components/schemas/RefreshTokenValidity"
       required:
+        - pkce_settings
         - password_policy
         - device_configuration
         - mfa_configuration
@@ -18995,6 +19053,8 @@ components:
       type: object
       description: リフレッシュトークンの有効期間を更新する場合は、refresh_token_validity の value と unit を指定してください。
       properties:
+        pkce_settings:
+          $ref: "#/components/schemas/PkceSettings"
         password_policy:
           $ref: "#/components/schemas/PasswordPolicy"
         device_configuration:
@@ -21715,6 +21775,12 @@ paths:
               schema:
                 title: 作成された料金プラン
                 $ref: "#/components/schemas/PricingPlan"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "500":
           description: Internal Server Error
           content:
@@ -21786,6 +21852,12 @@ paths:
       responses:
         "200":
           description: OK
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "500":
           description: Internal Server Error
           content:
@@ -22533,6 +22605,7 @@ components:
               enum:
                 - tiered_usage
             upper_count:
+              deprecated: true
               type: integer
               x-go-type: uint64
               example: 100
@@ -22558,6 +22631,7 @@ components:
               enum:
                 - tiered
             upper_count:
+              deprecated: true
               type: integer
               x-go-type: uint64
               example: 100
@@ -22583,6 +22657,7 @@ components:
               enum:
                 - usage
             upper_count:
+              deprecated: true
               type: integer
               x-go-type: uint64
               example: 100
@@ -22879,6 +22954,22 @@ components:
                 unit_amount: 10000
                 recurring_interval: month
                 used: false
+    MeteringUnitLimit:
+      title: 計測ユニットの利用上限
+      type: object
+      properties:
+        metering_unit_name:
+          type: string
+          minLength: 1
+          description: 登録済みの計測ユニット名
+        upper_count:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 計測ユニットの利用上限値
+      required:
+        - metering_unit_name
+        - upper_count
     PricingPlanProps:
       title: 料金プラン基本情報
       type: object
@@ -22900,11 +22991,17 @@ components:
               type: boolean
               example: false
               description: 料金プランの使用済み設定
+            metering_unit_limits:
+              type: array
+              description: 設定済みの利用上限の一覧です。上限が未設定の場合は空配列を返します。
+              items:
+                $ref: "#/components/schemas/MeteringUnitLimit"
           required:
             - name
             - display_name
             - description
             - used
+            - metering_unit_limits
         - $ref: "#/components/schemas/PricingMenus"
     CreatePricingPlanParam:
       $ref: "#/components/schemas/SavePricingPlanParam"
@@ -22931,6 +23028,12 @@ components:
           items:
             $ref: "#/components/schemas/Uuid"
           description: メニューID（料金プランに追加するメニューID）
+        metering_unit_limits:
+          type: array
+          maxItems: 99
+          description: 請求とは独立した利用上限の一覧です。更新時に省略すると現在の設定を維持し、空配列を指定するとすべて解除します。値を指定すると一覧全体を置き換えます。
+          items:
+            $ref: "#/components/schemas/MeteringUnitLimit"
       required:
         - name
         - display_name

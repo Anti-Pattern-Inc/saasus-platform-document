@@ -3,7 +3,7 @@
 - Locale: `en`
 - Docs source: `docs`
 - API source: `api`
-- Generated: `2026-12-02 18:21:26 +0900`
+- Generated: `2026-12-17 19:59:20 +0900`
 
 ---
 ## changelog/20221224.md
@@ -3787,6 +3787,7 @@ If you want to filter users by specific conditions, specify the conditions in th
 # SaaSus API MCP Server Setup Guide
 ## Overview
 SaaSus API MCP Server operates as a Model Context Protocol (MCP) server, enabling SaaSus API to be used from MCP-compatible clients such as Claude Desktop and Cursor.
+To use AI coding agent skills alongside the MCP server, see [SaaSus Platform Skills](../../part-6/developer-sdk-api-overview.md#saasus-platform-skills).
 :::caution
 Request-size and daily-quota limits vary by MCP client and plan.
 Large requests can be rejected on Free plans.
@@ -6234,6 +6235,9 @@ See the SDK example in
 | Java        | [Java SDK GitHub](https://github.com/saasus-platform/saasus-sdk-java) |
 | PHP         | [PHP SDK GitHub](https://github.com/saasus-platform/saasus-sdk-php) |
 | C#          | [C# SDK GitHub](https://github.com/saasus-platform/saasus-sdk-csharp) |
+## 5. SaaSus Platform Skills {#saasus-platform-skills}
+SaaSus Platform Skills is a collection of skills for AI coding agents that helps them implement authentication, tenant-specific features, and user management with SaaSus Platform.
+See the [SaaSus Platform Skills README](https://github.com/saasus-platform/saasus-skills#readme) for the list of skills and installation instructions.
 ````
 
 ---
@@ -17696,6 +17700,12 @@ paths:
       responses:
         '200':
           description: OK
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           description: Internal Server Error
           content:
@@ -18971,6 +18981,30 @@ components:
           description: DNS Record Verification Results
           x-description-i18n:
             jpn: DNSレコードの検証結果
+        domain_setup_status:
+          type: string
+          enum:
+            - pending
+            - action_required
+            - completed
+          x-enum-varnames:
+            - DomainSetupPending
+            - DomainSetupActionRequired
+            - DomainSetupCompleted
+          description: Domain setup status. Pending means validation or configuration is in progress; action_required means user action is needed; completed means configuration has been accepted.
+          x-description-i18n:
+            jpn: ドメイン設定の状態。pending は確認待ち、action_required は利用者の対応が必要、completed は設定受付完了を表します。
+        domain_setup_reason_code:
+          type: string
+          enum:
+            - CNAME_ALREADY_EXISTS
+            - CERTIFICATE_VALIDATION_TIMED_OUT
+            - CERTIFICATE_CAA_ERROR
+            - CERTIFICATE_PENDING_VALIDATION
+            - CLOUDFRONT_DNS_NOT_CONFIGURED
+          description: Reason domain setup is incomplete. Omitted when no known reason is available. DNS validation may still be pending while records propagate. Failed or timed-out certificate requests require resubmitting the domain settings after correcting DNS.
+          x-description-i18n:
+            jpn: ドメイン設定が未完了の理由。既知の理由がなければ省略されます。DNS の反映待ちを含みます。証明書申請の失敗・検証期限切れでは DNS 修正後にドメイン設定の再保存が必要です。
         certificate_dns_record:
           $ref: '#/components/schemas/DnsRecord'
           description: Certificate Domain Name
@@ -20279,6 +20313,18 @@ components:
           description: Message
           x-description-i18n:
             jpn: メッセージ
+        html_message:
+          type: string
+          example: <p>You have been invited to join {tenant_name}.</p><p><a href="{invitation_url}">Accept the invitation</a></p>
+          description: |
+            HTML message
+            Only available for the user invitation email (invite_tenant_user).
+            If set, the email is sent with both the message and the HTML message. The message is also required when the HTML message is set.
+          x-description-i18n:
+            jpn: |
+              HTML のメッセージ
+              テナントへのユーザー招待メール（invite_tenant_user）でのみ設定できます。
+              設定した場合、メッセージと HTML のメッセージの両方を含むメールが送信されます。HTML のメッセージを設定する場合はメッセージも必須です。
       required:
         - subject
         - message
@@ -20434,9 +20480,36 @@ components:
       required:
         - metadata_url
         - email_attribute
-    SignInSettings:
+    PkceSettings:
+      title: PKCE Settings
+      x-title-i18n:
+        jpn: PKCE設定
+      description: PKCE settings for hosted login.
+      x-description-i18n:
+        jpn: ホスト型ログイン画面のPKCE設定
       type: object
       properties:
+        pkce_required:
+          type: boolean
+          description: Whether PKCE is required at hosted login entry. Required when updating PKCE settings; defaults to false for unconfigured environments.
+          x-description-i18n:
+            jpn: ホスト型ログインの入口でPKCEを必須にするかどうか。PKCE設定を更新する場合は指定必須。未設定環境の取得時の既定値はfalse。
+        pkce_start_url:
+          type: string
+          description: HTTP(S) URL where the application starts PKCE. Required when updating PKCE settings. An empty string uses callback_url.
+          x-description-i18n:
+            jpn: アプリがPKCEを開始するHTTP(S) URL。PKCE設定を更新する場合は指定必須。空文字の場合はcallback_urlを使用する。
+      required:
+        - pkce_required
+        - pkce_start_url
+    SignInSettings:
+      title: Sign-in Settings
+      x-title-i18n:
+        jpn: 認証設定
+      type: object
+      properties:
+        pkce_settings:
+          $ref: '#/components/schemas/PkceSettings'
         password_policy:
           $ref: '#/components/schemas/PasswordPolicy'
         device_configuration:
@@ -20454,6 +20527,7 @@ components:
         refresh_token_validity:
           $ref: '#/components/schemas/RefreshTokenValidity'
       required:
+        - pkce_settings
         - password_policy
         - device_configuration
         - mfa_configuration
@@ -20628,6 +20702,8 @@ components:
       x-description-i18n:
         jpn: リフレッシュトークンの有効期間を更新する場合は、refresh_token_validity の value と unit を指定してください。
       properties:
+        pkce_settings:
+          $ref: '#/components/schemas/PkceSettings'
         password_policy:
           $ref: '#/components/schemas/PasswordPolicy'
         device_configuration:
@@ -24253,6 +24329,12 @@ paths:
                 x-title-i18n:
                   jpn: 作成された料金プラン
                 $ref: '#/components/schemas/PricingPlan'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           description: Internal Server Error
           content:
@@ -24341,6 +24423,12 @@ paths:
       responses:
         '200':
           description: OK
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           description: Internal Server Error
           content:
@@ -25277,6 +25365,7 @@ components:
               enum:
                 - tiered_usage
             upper_count:
+              deprecated: true
               type: integer
               x-go-type: uint64
               example: 100
@@ -25308,6 +25397,7 @@ components:
               enum:
                 - tiered
             upper_count:
+              deprecated: true
               type: integer
               x-go-type: uint64
               example: 100
@@ -25339,6 +25429,7 @@ components:
               enum:
                 - usage
             upper_count:
+              deprecated: true
               type: integer
               x-go-type: uint64
               example: 100
@@ -25689,6 +25780,28 @@ components:
                 unit_amount: 10000
                 recurring_interval: month
                 used: false
+    MeteringUnitLimit:
+      title: Metering Unit Limit
+      x-title-i18n:
+        jpn: 計測ユニットの利用上限
+      type: object
+      properties:
+        metering_unit_name:
+          type: string
+          minLength: 1
+          description: Name of an existing metering unit
+          x-description-i18n:
+            jpn: 登録済みの計測ユニット名
+        upper_count:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Usage limit for the metering unit
+          x-description-i18n:
+            jpn: 計測ユニットの利用上限値
+      required:
+        - metering_unit_name
+        - upper_count
     PricingPlanProps:
       title: Pricing Plan Basic Information
       x-title-i18n:
@@ -25720,11 +25833,19 @@ components:
               description: Pricing plan used settings
               x-description-i18n:
                 jpn: 料金プランの使用済み設定
+            metering_unit_limits:
+              type: array
+              description: Configured usage limits. The list is empty when no limits are configured.
+              x-description-i18n:
+                jpn: 設定済みの利用上限の一覧です。上限が未設定の場合は空配列を返します。
+              items:
+                $ref: '#/components/schemas/MeteringUnitLimit'
           required:
             - name
             - display_name
             - description
             - used
+            - metering_unit_limits
         - $ref: '#/components/schemas/PricingMenus'
     CreatePricingPlanParam:
       $ref: '#/components/schemas/SavePricingPlanParam'
@@ -25761,6 +25882,14 @@ components:
           description: Menu ID to be added to the pricing plan
           x-description-i18n:
             jpn: メニューID（料金プランに追加するメニューID）
+        metering_unit_limits:
+          type: array
+          maxItems: 99
+          description: Usage limits independent of billing. On update, omit to preserve, send an empty array to clear, or provide the complete replacement list.
+          x-description-i18n:
+            jpn: 請求とは独立した利用上限の一覧です。更新時に省略すると現在の設定を維持し、空配列を指定するとすべて解除します。値を指定すると一覧全体を置き換えます。
+          items:
+            $ref: '#/components/schemas/MeteringUnitLimit'
       required:
         - name
         - display_name
