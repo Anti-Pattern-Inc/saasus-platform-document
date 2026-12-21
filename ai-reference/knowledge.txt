@@ -3,7 +3,7 @@
 - Locale: `en`
 - Docs source: `docs`
 - API source: `api`
-- Generated: `2026-12-17 19:59:20 +0900`
+- Generated: `2026-12-21 12:01:53 +0900`
 
 ---
 ## changelog/20221224.md
@@ -465,6 +465,24 @@ We have released the following features.
   When exchanging a temporary code for tokens, a code verifier is validated to strengthen authentication security.
 - **SDK updates**
   SaaSus Platform SDKs have been updated to support these features.
+````
+
+---
+## changelog/20261211.md
+````markdown
+The following features and improvements have been released.
+- **Authentication settings for hosted login pages**
+  You can now require Proof Key for Code Exchange (PKCE) for hosted login pages.
+  To enable this setting, your SaaS application must implement PKCE.
+  You can also specify a URL for starting PKCE.
+  PKCE is also used when signing in to the SaaSus Platform consoles and switching between them.
+- **Permissions for changing email addresses**
+  The administrative API for changing a SaaSus Platform console user's email address (`PATCH /v1/console/auth/users/{user_id}/email`) now requires the Operator or Admin role even when changing your own address.
+  You can still change your own address from the user information editor using a verification code.
+- **Deleting invitations**
+  You can no longer delete an invitation if it does not include the environment you are currently operating in.
+- **API security improvements**
+  Added security headers to API responses for HTTPS and content type handling.
 ````
 
 ---
