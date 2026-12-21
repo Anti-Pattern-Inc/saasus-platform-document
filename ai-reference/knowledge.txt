@@ -3,7 +3,7 @@
 - Locale: `en`
 - Docs source: `docs`
 - API source: `api`
-- Generated: `2026-12-21 12:01:53 +0900`
+- Generated: `2026-12-21 18:00:53 +0900`
 
 ---
 ## changelog/20221224.md
@@ -477,7 +477,8 @@ The following features and improvements have been released.
   You can also specify a URL for starting PKCE.
   PKCE is also used when signing in to the SaaSus Platform consoles and switching between them.
 - **Permissions for changing email addresses**
-  The administrative API for changing a SaaSus Platform console user's email address (`PATCH /v1/console/auth/users/{user_id}/email`) now requires the Operator or Admin role even when changing your own address.
+  Changing a SaaSus Platform console user's email address through the administrative API now requires the Operator or Admin role, including when you change your own address.
+  <pre tabIndex={0}><code>{'PATCH /v1/console/auth/users/{user_id}/email'}</code></pre>
   You can still change your own address from the user information editor using a verification code.
 - **Deleting invitations**
   You can no longer delete an invitation if it does not include the environment you are currently operating in.

@@ -3,7 +3,7 @@
 - Locale: `ja`
 - Docs source: `i18n/ja/docusaurus-plugin-content-docs/current`
 - API source: `api`
-- Generated: `2026-12-21 12:01:53 +0900`
+- Generated: `2026-12-21 18:00:53 +0900`
 
 ---
 ## changelog/20221224.md
@@ -482,7 +482,8 @@ SaaSus Platform の運用では、平時から次の取り組みを行ってい�
   PKCE の開始 URL も設定できます。
   SaaSus Platform コンソールへのログインとコンソール間の切り替えにも PKCE を適用しました。
 - **メールアドレス変更の権限**
-  SaaSus Platform のコンソール利用者を対象とした管理用のメールアドレス変更 API（`PATCH /v1/console/auth/users/{user_id}/email`）で、本人のアドレスを変更する場合にも Operator または Admin の権限が必要になりました。
+  SaaSus Platform のコンソール利用者のメールアドレスを管理用 API で変更する場合は、本人のアドレスを変更するときも Operator または Admin の権限が必要になりました。
+  <pre tabIndex={0}><code>{'PATCH /v1/console/auth/users/{user_id}/email'}</code></pre>
   本人は引き続き、ユーザー情報編集画面から確認コードを使って変更できます。
 - **招待の削除**
   操作中の環境が招待の対象に含まれない場合、その招待を削除できないようにしました。
