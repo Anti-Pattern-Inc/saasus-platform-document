@@ -4,8 +4,15 @@ slug: "authentication"
 excerpt: "SaaSus PlatformのAPIサーバ方式を使用した認証フローの実装ガイド"
 hidden: false
 createdAt: "Sun Aug 06 2023 02:41:08 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Thu Oct 09 2025 00:00:00 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Dec 21 2026 04:47:04 GMT+0000 (Coordinated Universal Time)"
 ---
+
+:::info PKCE を必須にする場合
+PKCE 必須設定を有効にする場合は、[PKCE必須設定に対応するSaaSアプリの実装](../pkce.md)に従って、ログイン開始と POST によるコード交換を実装してください。
+AWS Marketplace と連携する場合だけ、登録トークンを引き継ぐ処理を追加してください。
+既存の GET 交換だけでは、PKCE 付きコードを交換できません。
+:::
+
 サンプルアプリの認証機能を題材に、SaaSus Platform APIサーバ版での認証フローの実装方法を解説します。
 
 :::info

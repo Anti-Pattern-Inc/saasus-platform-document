@@ -387,6 +387,7 @@ const sidebars = {
                 "part-6/implementation-guide/auth/security",
               ],
             },
+            "part-6/implementation-guide/pkce",
             "part-6/implementation-guide/implementing-authentication-using-saasus-serverless",
           ],
         },
