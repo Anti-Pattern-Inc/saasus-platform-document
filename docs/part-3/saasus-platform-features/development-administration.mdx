@@ -4,7 +4,7 @@ slug: "development-administration"
 excerpt: "Manage SaaSus Platform users, accounts, and subscriptions."
 hidden: true
 createdAt: "Thu Oct 22 2026 05:36:32 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Tue Oct 27 2026 03:09:05 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Dec 21 2026 03:07:10 GMT+0000 (Coordinated Universal Time)"
 ---
 
 import FeatureTable from '@site/src/components/FeatureTable';
@@ -25,5 +25,7 @@ For managing the accounts of your SaaS users, see [User management](/docs/part-3
 | Restrict console and API access by IP address | Restrict which IP addresses can access the SaaSus Platform Console and SaaSus APIs. Submit separate allowed CIDR lists for console and API access to support. This is separate from per-tenant IP restrictions in Smart API Gateway.<br />References: [IP Restriction](/docs/part-4/application-settings/ip-restriction) | — |
 
 </FeatureTable>
+
+To change your own console login email address, use the user information editor and verify the new address with a code. The administrative API `PATCH /v1/console/auth/users/{user_id}/email` requires the Operator or Admin role even when changing your own address.
 
 IP restrictions are not available on the legacy Starter and Standard plans. See the IP restriction guide for availability.

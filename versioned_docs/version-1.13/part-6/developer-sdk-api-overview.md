@@ -4,7 +4,7 @@ slug: "developer-sdk-api-overview"
 excerpt: ""
 hidden: false
 createdAt: "Mon Apr 15 2025 08:20:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Tue Nov 24 2026 05:28:01 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Dec 21 2026 03:07:10 GMT+0000 (Coordinated Universal Time)"
 ---
 
 ## 1. SaaSus SDK / API Capabilities and Use Cases
@@ -19,6 +19,8 @@ updatedAt: "Tue Nov 24 2026 05:28:01 GMT+0000 (Coordinated Universal Time)"
 | **Awsmarketplace API**  | Configure AWS Marketplace integration                                        |
 | **Integration API**     | Configure Amazon EventBridge integration                                     |
 | **ApiGateway API**      | Configure the Smart API Gateway                                              |
+
+API responses include security headers related to HTTPS and content type handling.
 
 ## 2. How to Retrieve and Use Authentication Information
 

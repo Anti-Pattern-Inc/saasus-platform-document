@@ -4,7 +4,7 @@ slug: "authentication-pkce"
 excerpt: "ホスト型ログイン画面を使う場合に、サンプルアプリへPKCEによるログインCSRF対策を追加する手順"
 hidden: false
 createdAt: "Tue Oct 06 2026 00:00:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Tue Dec 01 2026 01:28:03 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Dec 21 2026 03:07:10 GMT+0000 (Coordinated Universal Time)"
 ---
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
@@ -12,7 +12,7 @@ import TabItem from "@theme/TabItem";
 ホスト型ログイン画面を使う場合の認証フローに、PKCEによるログインCSRF対策を追加する手順を解説します。ここで示す変更を、現在のサンプルアプリの認証処理に加えることでPKCEに対応できます。
 
 :::info
-PKCEは任意の機能です。従来のフローは変更なしでそのまま動作するため、必要になった場合にのみPKCEを採用できます。
+ホスト型ログイン画面の設定で PKCE が必須になっていない場合は、従来のフローも利用できます。必須にすると従来のフローではログインできないため、有効化する前にフロントエンドとバックエンドを対応させてください。設定については [認証方式の設定](/ja/docs/part-4/user-authz-settings/authentication-method-settings#ホスト型ログイン画面での-pkce-必須化) を参照してください。
 :::
 
 ## 概要

@@ -4,15 +4,26 @@ slug: "authentication-method-settings"
 excerpt: ""
 hidden: false
 createdAt: "Mon Apr 15 2025 08:20:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Mon Nov 30 2026 09:35:15 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Dec 21 2026 03:07:10 GMT+0000 (Coordinated Universal Time)"
 ---
 
 This page describes how to configure the following authentication-related features in the **Authentication** tab of the **Advanced Settings** screen in the SaaSus Platform:
 
+- Requiring PKCE for hosted login
 - Password requirements  
 - Enabling Google login  
 - Allowing self-signup  
 - Remembering trusted devices  
+
+## Requiring PKCE for Hosted Login
+
+You can require PKCE for the hosted login screen. For an unconfigured environment, this setting defaults to off: both the existing login flow and the PKCE flow are available. When enabled, the hosted login screen does not issue a temporary code without PKCE.
+
+Before enabling this setting, implement PKCE in your SaaS application. The application must send `code_challenge` when starting login and `code_verifier` when exchanging the temporary code for tokens. Check both the frontend and backend. A custom login screen that calls authentication APIs directly is outside the scope of this hosted login setting.
+
+Set the PKCE start URL to the HTTP(S) entry point in your application that starts this flow. If left empty, the configured callback URL is used; this does not add PKCE processing to the application automatically.
+
+You can also configure these settings with [UpdateSignInSettings](/docs/reference/auth-api#tag/authInfo/operation/UpdateSignInSettings). When updating `pkce_settings`, provide both `pkce_required` and `pkce_start_url`; an empty string uses the callback URL. See [Login CSRF Protection with PKCE](/docs/part-6/implementation-guide/sample-application/authentication-pkce) for an implementation example.
 
 ## Configuring Password Requirements
 

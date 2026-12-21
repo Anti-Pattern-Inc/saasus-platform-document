@@ -4,7 +4,7 @@ slug: "tenant-management"
 excerpt: "Manage tenant details, attributes, billing information, and invitations."
 hidden: true
 createdAt: "Thu Oct 22 2026 07:06:04 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Tue Oct 27 2026 03:09:05 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Dec 21 2026 03:07:10 GMT+0000 (Coordinated Universal Time)"
 ---
 
 import FeatureTable, {FeatureAnchor} from '@site/src/components/FeatureTable';
@@ -44,3 +44,5 @@ Your application controls who can create invitations and which roles they can as
 | Accept invitations and join a tenant | Invited users accept the invitation through the login pages and join the tenant. New users register an account, while existing users sign in to accept. The roles specified in the invitation are assigned when they join.<br />References: [Sample Application Overview](/docs/part-6/implementation-guide/sample-application/overview) | [ValidateInvitation](/docs/reference/auth-api#tag/invitation/operation/ValidateInvitation) |
 
 </FeatureTable>
+
+When deleting an invitation through the SaaS Operation Console, the current operating environment must be included in the invitation. The console API returns 404 if the invitation does not exist or does not include that environment.

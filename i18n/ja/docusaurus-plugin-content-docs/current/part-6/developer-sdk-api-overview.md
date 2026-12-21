@@ -4,7 +4,7 @@ slug: "developer-sdk-api-overview"
 excerpt: ""
 hidden: false
 createdAt: "Mon Apr 15 2025 08:20:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Tue Nov 24 2026 05:28:01 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Dec 21 2026 03:07:10 GMT+0000 (Coordinated Universal Time)"
 ---
 
 ## 1. SaaSus SDK / API の提供機能と利用用途
@@ -20,6 +20,8 @@ updatedAt: "Tue Nov 24 2026 05:28:01 GMT+0000 (Coordinated Universal Time)"
 | **Integration API**    | Amazon EventBridge 連携設定              |
 | **ApiGateway API**     | Smart API Gateway 設定    |
 
+
+API のレスポンスには、HTTPS の利用やコンテンツ種別の扱いに関するセキュリティヘッダーが含まれます。
 
 ## 2. 認証情報の取得と利用方法
 
