@@ -19,6 +19,10 @@ AWS Marketplace と連携する場合だけ、登録トークンを引き継ぐ�
 実装方式の比較や全体的な処理フローについては、[サンプルアプリ概要](/docs/part-6/implementation-guide/sample-application/overview)をご参照ください。
 :::
 
+:::info
+ホスト型ログイン画面を使う場合のPKCEによるログインCSRF対策については、[PKCEによるログインCSRF対策](/docs/part-6/implementation-guide/sample-application/authentication-pkce)をご参照ください。
+:::
+
 ## フロントエンド実装
 
 ### 認証後遷移先画面（Callback）

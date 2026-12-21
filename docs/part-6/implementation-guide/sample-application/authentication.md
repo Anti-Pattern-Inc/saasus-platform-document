@@ -19,6 +19,10 @@ This page explains the implementation methods for authentication flow in the API
 For comparisons of implementation approaches and overall process flows, please refer to the [Sample Application Overview](/docs/part-6/implementation-guide/sample-application/overview).
 :::
 
+:::info
+For login CSRF protection with PKCE when using the hosted login screen, please refer to [Login CSRF Protection with PKCE](/docs/part-6/implementation-guide/sample-application/authentication-pkce).
+:::
+
 ## Frontend Implementation
 
 ### Post-Authentication Redirect Screen (Callback)
