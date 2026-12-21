@@ -4,7 +4,7 @@ slug: "authentication-pkce"
 excerpt: "How to add PKCE-based login CSRF protection to the sample application when using the hosted login screen"
 hidden: false
 createdAt: "Tue Oct 06 2026 00:00:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Tue Dec 01 2026 01:28:03 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Dec 21 2026 03:07:10 GMT+0000 (Coordinated Universal Time)"
 ---
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
@@ -12,7 +12,7 @@ import TabItem from "@theme/TabItem";
 This page explains how to add PKCE-based login CSRF protection to the authentication flow when using the hosted login screen. Apply the changes described here to the authentication process of the current sample application to support PKCE.
 
 :::info
-This is an optional feature. The conventional flow continues to work without any changes, so you can adopt PKCE only when you need it.
+PKCE is optional when the hosted login setting does not require it. If PKCE is required, the conventional flow cannot sign in. Before enabling it, update both your frontend and backend. See [Authentication Method Settings](/docs/part-4/user-authz-settings/authentication-method-settings#requiring-pkce-for-hosted-login).
 :::
 
 ## Overview

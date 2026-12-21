@@ -4,7 +4,7 @@ slug: "tenant-management"
 excerpt: "テナントの基本情報・属性・請求先情報と、テナントへの招待を管理する機能。"
 hidden: true
 createdAt: "Thu Oct 22 2026 07:06:04 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Tue Oct 27 2026 03:09:05 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Dec 21 2026 03:07:10 GMT+0000 (Coordinated Universal Time)"
 ---
 
 import FeatureTable, {FeatureAnchor} from '@site/src/components/FeatureTable';
@@ -44,3 +44,5 @@ SaaS 運用コンソールでは基本情報・追加属性・請求先情報を
 | 招待の受諾・テナントへの参加 | 招待された利用者がログイン画面で受諾し、テナントに参加します。新規ユーザーはアカウントを登録し、既存ユーザーはログインして受諾します。参加時には招待で指定された役割が付与されます。<br />参考：[サンプルアプリケーション概要](/ja/docs/part-6/implementation-guide/sample-application/overview) | [ValidateInvitation](/ja/docs/reference/auth-api#tag/invitation/operation/ValidateInvitation) |
 
 </FeatureTable>
+
+SaaS 運用コンソールから招待を削除するには、操作中の環境が招待の対象に含まれている必要があります。招待が存在しない場合と、操作中の環境が対象に含まれない場合は、コンソール API が 404 を返します。

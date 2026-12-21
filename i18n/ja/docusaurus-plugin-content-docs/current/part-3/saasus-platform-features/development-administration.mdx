@@ -4,7 +4,7 @@ slug: "development-administration"
 excerpt: "SaaSus Platformを利用するユーザー、アカウント、契約を管理する機能。"
 hidden: true
 createdAt: "Thu Oct 22 2026 05:36:32 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Tue Oct 27 2026 03:09:05 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Dec 21 2026 03:07:10 GMT+0000 (Coordinated Universal Time)"
 ---
 
 import FeatureTable from '@site/src/components/FeatureTable';
@@ -25,5 +25,7 @@ SaaSの利用者のアカウント管理については、[ユーザー管理](/
 | コンソール・APIへのIP制限 | SaaSus Platform コンソールとSaaSus APIへアクセスできるIPアドレスを制限します。コンソール用・API用の許可CIDRリストをサポートへ申請します。Smart API Gatewayのテナント単位の許可IP設定とは別の機能です。<br />参考：[IP制限](/ja/docs/part-4/application-settings/ip-restriction) | — |
 
 </FeatureTable>
+
+コンソールへのログインに使う自分のメールアドレスは、ユーザー情報編集画面から確認コードを使って変更できます。管理用 API `PATCH /v1/console/auth/users/{user_id}/email` では、自分のアドレスを変更する場合も Operator または Admin の権限が必要です。
 
 IP制限は、旧スタータープラン・旧スタンダードプランでは利用できません。利用条件はIP制限の参考ガイドを確認してください。

@@ -4,15 +4,35 @@ slug: "authentication-method-settings"
 excerpt: ""
 hidden: false
 createdAt: "Mon Apr 15 2025 08:20:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Mon Nov 30 2026 09:35:15 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Dec 21 2026 03:07:10 GMT+0000 (Coordinated Universal Time)"
 ---
 
 このページでは、SaaSus Platform の「認証詳細設定」画面の「認証設定」タブで行える以下の認証関連機能の設定について説明します。
 
+- ホスト型ログイン画面での PKCE 必須化
 - パスワード要件の設定
 - Google ログインの有効化
 - セルフサインアップ（ユーザー自身による新規登録）の可否
 - 信頼済みデバイスの記憶設定
+
+## ホスト型ログイン画面での PKCE 必須化
+
+ホスト型ログイン画面で PKCE を必須にするか設定できます。
+未設定の環境では既定で無効になっており、従来のログイン方式と PKCE の両方を利用できます。
+有効にすると、PKCE を使わないログインでは一時コードが発行されません。
+
+有効にする前に、SaaS アプリケーションで PKCE を実装してください。
+ログイン開始時に `code_challenge` を渡し、一時コードをトークンに交換する際に `code_verifier` を渡す必要があります。
+フロントエンドとバックエンドの両方が対応していることを確認してください。
+認証 API を直接呼び出す独自ログイン画面は、このホスト型ログイン画面の設定の対象外です。
+
+PKCE 開始 URL には、アプリケーションで PKCE を開始する HTTP(S) の URL を設定します。
+空欄の場合は設定済みの Callback URL が使われますが、アプリケーションに PKCE の処理が自動で追加されるわけではありません。
+
+これらの設定は [UpdateSignInSettings](/ja/docs/reference/auth-api#tag/authInfo/operation/UpdateSignInSettings) でも変更できます。
+`pkce_settings` を更新する場合は `pkce_required` と `pkce_start_url` の両方を指定してください。
+`pkce_start_url` に空文字を指定すると Callback URL が使われます。
+実装例は [PKCEによるログインCSRF対策](/ja/docs/part-6/implementation-guide/sample-application/authentication-pkce) を参照してください。
 
 ## パスワード要件の設定
 
