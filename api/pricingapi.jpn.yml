@@ -1585,6 +1585,9 @@ components:
         display_name: スタンダードプラン
         description: Standard Plan for normal use
         used: false
+        metering_unit_limits:
+          - metering_unit_name: user_count
+            upper_count: 10
         pricing_menus:
           - id: 69e732d6-8ecc-45c4-c2eb-8438f7ffe775
             name: Ten Users Menu
@@ -1618,6 +1621,9 @@ components:
             display_name: スタンダードプラン
             description: Standard Plan for normal use
             used: false
+            metering_unit_limits:
+              - metering_unit_name: user_count
+                upper_count: 10
             pricing_menus:
               - id: 69e732d6-8ecc-45c4-c2eb-8438f7ffe775
                 name: Ten Users Menu
