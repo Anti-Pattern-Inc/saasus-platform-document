@@ -1,18 +1,18 @@
 ---
 title: "Login CSRF Protection with PKCE"
 slug: "authentication-pkce"
-excerpt: "How to add PKCE-based login CSRF protection to the sample application when using the hosted login screen"
+excerpt: "How to add PKCE to an authentication flow using the hosted login screen"
 hidden: false
 createdAt: "Tue Oct 06 2026 00:00:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Tue Dec 01 2026 01:28:03 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Wed Dec 23 2026 02:43:36 GMT+0000 (Coordinated Universal Time)"
 ---
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-This page explains how to add PKCE-based login CSRF protection to the authentication flow when using the hosted login screen. Apply the changes described here to the authentication process of the current sample application to support PKCE.
+This guide uses the sample application to explain how to add PKCE to an authentication flow using the hosted login screen.
 
 :::info
-This is an optional feature. The conventional flow continues to work without any changes, so you can adopt PKCE only when you need it.
+PKCE is optional, and you can also make it required in the SaaSus Platform console. Before requiring PKCE, update your application to support it.
 :::
 
 ## Overview
@@ -66,11 +66,28 @@ sequenceDiagram
 
 ## Provide a Login Entry Point in Your Application
 
-When using PKCE, start the login through an entry point that your application provides (for example, a path such as `/login`), and do not navigate directly to the SaaSus Platform login screen URL.
+When using PKCE, provide a login entry point in your application, such as `/login`. The application generates and stores a code verifier, then redirects to the login screen with a code challenge.
 
-With PKCE, the application must generate and store a code verifier at the start of login, and pass only its hash (the code challenge) to the login screen. Because this generation and storage happen in your application code, opening the login screen URL directly leaves no stored code verifier, and the subsequent token exchange cannot complete.
+Route login paths initiated by the application, such as when a user is unauthenticated or logs out, through this entry point.
 
-Therefore, it is a good idea to route every path that starts a login—such as when the user is not logged in or has logged out—through your application's entry point, which generates and stores the code verifier before redirecting to the login screen, rather than linking to the login screen URL directly.
+In the SaaS Development Console, open **Authentication Authorization > Advanced Settings**, then select the **Authentication** tab.
+Under **PKCE settings**, enable **Require PKCE at login**, set **PKCE start URL (optional)** to `http://localhost:3000/login` for this sample, and save the settings. If a user opens the SaaSus Platform login screen directly without a code challenge, the flow goes through the configured start URL and returns to the original screen.
+
+### Resuming from the Login Screen
+
+When PKCE is required and a user opens the login screen without a code challenge, SaaSus Platform redirects to the start URL with `pkce_flow`. The application generates and stores a code verifier, then sends `pkce_flow`, `code_challenge`, and `code_challenge_method=S256` to `/pkce-resume` on the login screen's origin. SaaSus Platform checks `pkce_flow` and resumes the original screen. The application keeps the code verifier; it does not send it to `/pkce-resume`.
+
+```mermaid
+sequenceDiagram
+    participant U as Browser
+    participant S as SaaSus Platform login screen
+    participant F as Application
+    U->>S: Open the screen without a challenge
+    S-->>F: Redirect to the start URL with pkce_flow
+    F->>F: Generate and store verifier and generate challenge
+    F->>S: Send pkce_flow and challenge to /pkce-resume
+    S-->>U: Resume the original screen
+```
 
 ## Generating the Parameters
 
@@ -96,13 +113,17 @@ To try it with this sample application, open `http://localhost:3000/login` in yo
 
 - [pkce.ts](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pkce.ts)
 
-This file groups the PKCE parameter generation and the redirect to the login screen. `redirectToLogin` generates a code verifier, stores it in session storage, appends the derived code challenge and the transformation method (S256) to the login URL, and redirects to the login screen. As described above, every path that starts a login (such as when the user is not logged in or has logged out) goes through `redirectToLogin` instead of navigating directly to the login URL.
+This file groups the PKCE parameter generation and the redirect to the login screen. `redirectToLogin` generates a code verifier and stores it in session storage. For a normal login, it redirects to the login URL with the code challenge and transformation method (S256). When it receives `pkce_flow`, it passes the value and challenge to `/pkce-resume` to resume the original screen.
+
+The code verifier is retrieved from the same tab after authentication, so use the same browser tab from login start through the callback.
 
 ### Post-authentication Redirect Screen (Callback)
 
 - [Callback.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pages/Callback.tsx)
 
-At the post-authentication redirect, it takes out the stored code verifier (`consumePkceCodeVerifier`) and sends it together with the temporary code to the backend (`POST /credentials`) to obtain tokens. If the temporary code or the code verifier is missing, it starts the login again. Only the token retrieval part changes; the subsequent processing, such as the screen navigation after obtaining tokens, can be used as is.
+At the post-authentication redirect, the application retrieves the stored code verifier (`consumePkceCodeVerifier`) and sends it with the temporary code to the backend (`POST /credentials`) to obtain tokens.
+
+This sample supports both conventional and PKCE flows, so it uses the conventional `GET /credentials` when the code verifier is missing. An application that uses only PKCE should treat a missing code verifier as an error and restart login. After obtaining tokens with PKCE, you can use the existing processing to retrieve user information and navigate to the appropriate screen.
 
 ## Backend Implementation
 
