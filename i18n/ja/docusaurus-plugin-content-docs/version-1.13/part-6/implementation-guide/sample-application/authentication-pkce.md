@@ -1,18 +1,18 @@
 ---
 title: "PKCEによるログインCSRF対策"
 slug: "authentication-pkce"
-excerpt: "ホスト型ログイン画面を使う場合に、サンプルアプリへPKCEによるログインCSRF対策を追加する手順"
+excerpt: "ホスト型ログイン画面を使う認証フローにPKCEを導入する方法"
 hidden: false
 createdAt: "Tue Oct 06 2026 00:00:00 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Tue Dec 01 2026 01:28:03 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Wed Dec 23 2026 02:43:36 GMT+0000 (Coordinated Universal Time)"
 ---
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-ホスト型ログイン画面を使う場合の認証フローに、PKCEによるログインCSRF対策を追加する手順を解説します。ここで示す変更を、現在のサンプルアプリの認証処理に加えることでPKCEに対応できます。
+サンプルアプリを題材に、ホスト型ログイン画面を使う認証フローへPKCEを導入する方法を解説します。
 
 :::info
-PKCEは任意の機能です。従来のフローは変更なしでそのまま動作するため、必要になった場合にのみPKCEを採用できます。
+PKCEは任意で利用できます。SaaSus Platform コンソールでPKCEを必須に設定することもできます。必須にする場合は、事前にアプリケーションをPKCEに対応させてください。
 :::
 
 ## 概要
@@ -66,11 +66,32 @@ sequenceDiagram
 
 ## ログイン開始の受け口を設ける
 
-PKCEを利用する場合、ログインの開始はアプリケーション側に用意した受け口（たとえば `/login` のようなパス）を経由させ、SaaSus Platform のログイン画面のURLへ直接アクセスする方法は使わないことを推奨します。
+PKCEを利用する場合は、アプリケーション側に `/login` のようなログイン開始の受け口を用意します。アプリケーションがコードベリファイアを生成・保存し、コードチャレンジを付けてログイン画面へ遷移するためです。
 
-PKCEでは、ログイン開始時にアプリケーションがコードベリファイアを生成・保存し、そのハッシュであるコードチャレンジをログイン画面へ渡す必要があります。この生成と保存はアプリケーションのコードで行われるため、ログイン画面のURLを直接開くとコードベリファイアが保存されず、認証後のトークン交換が成立しません。
+未ログイン時やログアウト時など、アプリケーションからログインを開始する導線を、この受け口へ集約することを推奨します。
 
-そのため、未ログイン時やログアウト時などログインを開始するすべての導線を、ログイン画面URLへの直接遷移ではなく、アプリケーション側の受け口（コードベリファイアを生成・保存してからログイン画面へリダイレクトする処理）へ集約しておくとよいでしょう。
+SaaS 開発コンソールの「認証認可 > 認証詳細設定」画面で「認証設定」タブを開きます。
+「PKCE 設定」の「ログイン時に PKCE を必須にする」を有効にし、このサンプルでは「PKCE 開始 URL（任意）」に `http://localhost:3000/login` を設定して保存します。
+SaaSus Platformのログイン画面をコードチャレンジなしで直接開いた場合も、設定した開始URLを経由してPKCEを開始し、元の画面に戻れます。
+
+### ログイン画面からの再開
+
+PKCE必須時にコードチャレンジなしでログイン画面を開くと、SaaSus Platformは開始URLに `pkce_flow` を付けてリダイレクトします。
+アプリケーションはコードベリファイアを生成して保存し、ログイン画面と同じオリジンの `/pkce-resume` に `pkce_flow`、`code_challenge`、`code_challenge_method=S256` を渡します。
+SaaSus Platformは `pkce_flow` を照合し、元の画面を再開します。
+コードベリファイアは `/pkce-resume` に送らず、アプリケーション側に保持します。
+
+```mermaid
+sequenceDiagram
+    participant U as ブラウザー
+    participant S as SaaSusログイン画面
+    participant F as アプリケーション
+    U->>S: チャレンジなしで画面を開く
+    S-->>F: 開始URLにpkce_flowを付けて遷移
+    F->>F: ベリファイアを生成・保存し、チャレンジを生成
+    F->>S: /pkce-resumeにpkce_flowとチャレンジを送る
+    S-->>U: 元の画面を再開
+```
 
 ## パラメータの生成
 
@@ -96,13 +117,20 @@ PKCEログインの受け口です。`/login` にアクセスすると `redirect
 
 - [pkce.ts](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pkce.ts)
 
-PKCEのパラメータ生成とログイン画面へのリダイレクトをまとめたファイルです。`redirectToLogin` が、コードベリファイアを生成してセッションストレージに保存し、そのハッシュであるコードチャレンジと変換方式（S256）をログインURLに付与して、ログイン画面へリダイレクトします。前述のとおり、ログインを開始する各導線（未ログイン時やログアウト時など）は、ログインURLへの直接遷移ではなく、この `redirectToLogin` を経由させます。
+PKCEのパラメータ生成とログイン画面へのリダイレクトをまとめたファイルです。`redirectToLogin` はコードベリファイアを生成してセッションストレージに保存します。
+通常はコードチャレンジと変換方式（S256）を付けてログインURLへ遷移し、`pkce_flow` を受け取った場合は `/pkce-resume` へ渡して元の画面を再開します。
+
+コードベリファイアは認証後に同じタブで取り出すため、ログイン開始からコールバックまで同じブラウザーのタブを使用してください。
 
 ### 認証後遷移先画面（Callback）
 
 - [Callback.tsx](https://github.com/saasus-platform/implementation-sample-front-react/blob/main/src/pages/Callback.tsx)
 
-認証後遷移先では、保存しておいたコードベリファイアを取り出し（`consumePkceCodeVerifier`）、一時コードとともにバックエンド（`POST /credentials`）へ送信してトークンを取得します。一時コードまたはコードベリファイアが無い場合は、ログインからやり直します。変更するのはトークン取得の部分だけで、トークン取得後の画面遷移など従来の処理はそのまま利用できます。
+認証後遷移先では、保存しておいたコードベリファイアを取り出し（`consumePkceCodeVerifier`）、一時コードとともにバックエンド（`POST /credentials`）へ送信してトークンを取得します。
+
+このサンプルは従来方式とPKCE方式の両方を試せるよう、コードベリファイアがない場合は従来方式の `GET /credentials` に分岐します。
+PKCEのみを採用するアプリケーションでは、コードベリファイアがない場合はエラーとして扱い、ログインを最初からやり直してください。
+PKCE方式でトークンを取得した後は、ユーザー情報の取得や画面遷移に既存の処理を利用できます。
 
 ## バックエンド実装
 
