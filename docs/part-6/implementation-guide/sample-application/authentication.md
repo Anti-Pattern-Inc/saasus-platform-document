@@ -4,8 +4,15 @@ slug: "authentication"
 excerpt: "Implementation guide for authentication flow using SaaSus Platform API server approach"
 hidden: false
 createdAt: "Sun Aug 06 2023 02:41:08 GMT+0000 (Coordinated Universal Time)"
-updatedAt: "Thu Oct 08 2026 01:47:00 GMT+0000 (Coordinated Universal Time)"
+updatedAt: "Mon Dec 21 2026 04:47:04 GMT+0000 (Coordinated Universal Time)"
 ---
+
+:::info When requiring PKCE
+To require PKCE, implement login initiation and POST code exchange as described in [Implementing required PKCE in a SaaS application](../pkce.md).
+Add registration token handling only if you integrate with AWS Marketplace.
+The legacy GET exchange cannot exchange PKCE-protected codes.
+:::
+
 This page explains the implementation methods for authentication flow in the API server version, using the sample application's authentication features as examples.
 
 :::info
